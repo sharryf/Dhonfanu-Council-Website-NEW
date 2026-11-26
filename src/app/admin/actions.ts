@@ -8,6 +8,7 @@ import { destroySession, requireAdmin } from "@/lib/auth";
 import type { FormState } from "@/lib/form-state";
 import { parseLocalInput, slugify } from "@/lib/format";
 import { cleanRichText } from "@/lib/sanitize";
+import { normalizeTerm, termLabel } from "@/lib/terms";
 import { removeUpload, saveUpload, UploadError, type SavedUpload } from "@/lib/uploads";
 import {
   ANNOUNCEMENT_CATEGORIES,
@@ -18,6 +19,7 @@ import {
   oneOf,
 } from "@/lib/constants";
 import { ICON_NAMES } from "@/components/Icon";
+import { ATTENDANCE, MEETING_TYPES, RESULTS, VOTES, type Attendee, type Vote } from "@/lib/meetings";
 
 // --- helpers ----------------------------------------------------------------
 
@@ -275,25 +277,37 @@ export async function deleteNews(fd: FormData) {
 
 // --- council / WDC / staff --------------------------------------------------
 
+const isPastGroup = (group: string) => group === "PAST" || group === "PAST_WDC";
+const membersUrl = (group: string) => (isPastGroup(group) ? "/admin/members?tab=past&" : "/admin/members?");
+const pastWith = (term: string) => ({ term, group: { in: ["PAST", "PAST_WDC"] } });
+
+/** Past-term copies can share a photo file, so only delete it once nobody uses it. */
+async function removeMemberPhoto(url: string | undefined) {
+  if (url && (await prisma.member.count({ where: { photoUrl: url } })) === 0) await removeUpload(url);
+}
+
 export async function saveMember(_prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   const id = idOf(fd);
+  const group = oneOf(MEMBER_GROUPS, str(fd, "group"), "COUNCIL");
   try {
     const nameEn = str(fd, "nameEn", 120);
     const nameDv = str(fd, "nameDv", 120);
     if (!nameEn && !nameDv) return fail("Enter a name in at least one language.");
+    const term = normalizeTerm(str(fd, "term", 40));
+    if (isPastGroup(group) && !term) return fail("Enter the term this person served, for example 2017 – 2021.");
 
     const existing = id ? await prisma.member.findUnique({ where: { id } }) : null;
     if (id && !existing) return fail("This person no longer exists.");
     const photo = await fileChange(fd, "photo", "image");
 
     const data = {
-      group: oneOf(MEMBER_GROUPS, str(fd, "group"), "COUNCIL"),
+      group,
       nameEn,
       nameDv,
       roleEn: str(fd, "roleEn", 160),
       roleDv: str(fd, "roleDv", 160),
-      term: str(fd, "term", 40),
+      term,
       email: str(fd, "email", 120),
       phone: str(fd, "phone", 30),
       order: int(fd, "order", 0),
@@ -302,26 +316,238 @@ export async function saveMember(_prev: FormState, fd: FormData): Promise<FormSt
 
     if (existing) await prisma.member.update({ where: { id: existing.id }, data });
     else await prisma.member.create({ data });
-    if (photo) await removeUpload(existing?.photoUrl);
+    if (photo) await removeMemberPhoto(existing?.photoUrl);
   } catch (err) {
     return fail(errorMessage(err));
   }
   refresh();
-  redirect("/admin/members?saved=1");
+  redirect(`${membersUrl(group)}saved=1`);
 }
 
 export async function deleteMember(fd: FormData) {
   await requireAdmin();
   const id = idOf(fd);
+  let group = "";
   if (id) {
     const item = await prisma.member.findUnique({ where: { id } });
     if (item) {
+      group = item.group;
       await prisma.member.delete({ where: { id } });
-      await removeUpload(item.photoUrl);
+      await removeMemberPhoto(item.photoUrl);
     }
   }
   refresh();
-  redirect("/admin/members?deleted=1");
+  redirect(`${membersUrl(group)}deleted=1`);
+}
+
+/** Reads and validates the start/end year pair used by the past-term forms. */
+function termYears(fd: FormData): { startYear: number; endYear: number; label: string } | null {
+  const startYear = int(fd, "startYear");
+  const endYear = int(fd, "endYear");
+  if (startYear < 1900 || endYear > 2200 || endYear <= startYear) return null;
+  return { startYear, endYear, label: termLabel(startYear, endYear) };
+}
+const BAD_YEARS = "Enter a start year and a later end year, for example 2017 and 2021.";
+
+export async function addPastTerm(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const term = termYears(fd);
+  if (!term) return fail(BAD_YEARS);
+  try {
+    const exists =
+      (await prisma.pastTerm.count({ where: { label: term.label } })) +
+      (await prisma.member.count({ where: pastWith(term.label) }));
+    if (exists) return fail(`The term ${term.label} is already listed below.`);
+    await prisma.pastTerm.create({ data: term });
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done(`Added ${term.label}. Now add its members below.`);
+}
+
+/** Changes a term's years and moves everyone in it along. Never merges two terms. */
+export async function renamePastTerm(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const oldLabel = str(fd, "oldLabel", 40);
+  const term = termYears(fd);
+  if (!term) return fail(BAD_YEARS);
+  if (term.label === oldLabel) return done("The years are unchanged.");
+  try {
+    const taken =
+      (await prisma.pastTerm.count({ where: { label: term.label } })) +
+      (await prisma.member.count({ where: pastWith(term.label) }));
+    if (taken) return fail(`The term ${term.label} already exists, so nothing was changed.`);
+    await prisma.$transaction([
+      prisma.pastTerm.deleteMany({ where: { label: oldLabel } }),
+      prisma.pastTerm.create({ data: term }),
+      prisma.member.updateMany({ where: pastWith(oldLabel), data: { term: term.label } }),
+    ]);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  redirect("/admin/members?tab=past&saved=1");
+}
+
+export async function deletePastTerm(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  const term = id ? await prisma.pastTerm.findUnique({ where: { id } }) : null;
+  // Only empty terms can be removed, so people are never deleted by accident.
+  if (term && (await prisma.member.count({ where: pastWith(term.label) })) === 0) {
+    await prisma.pastTerm.delete({ where: { id: term.id } });
+  }
+  refresh();
+  redirect("/admin/members?tab=past&deleted=1");
+}
+
+/** Copies the current council and WDC into past terms. The current lists are left unchanged. */
+export async function endCurrentTerm(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const term = termYears(fd);
+  if (!term) return fail(BAD_YEARS);
+  if (!bool(fd, "confirm")) return fail("Tick the box to confirm.");
+  let copied = 0;
+  try {
+    const current = await prisma.member.findMany({ where: { group: { in: ["COUNCIL", "WDC"] } } });
+    if (current.length === 0) return fail("There are no current council or WDC members to copy.");
+    if (await prisma.member.count({ where: pastWith(term.label) })) {
+      return fail(`Past members already exist for ${term.label}, so nothing was copied.`);
+    }
+    await prisma.$transaction([
+      prisma.pastTerm.upsert({ where: { label: term.label }, update: {}, create: term }),
+      prisma.member.createMany({
+        data: current.map((m) => ({
+          group: m.group === "WDC" ? "PAST_WDC" : "PAST",
+          nameEn: m.nameEn,
+          nameDv: m.nameDv,
+          roleEn: m.roleEn,
+          roleDv: m.roleDv,
+          photoUrl: m.photoUrl,
+          order: m.order,
+          term: term.label,
+        })),
+      }),
+    ]);
+    copied = current.length;
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done(`Copied ${copied} people to Past terms (${term.label}). Now update the current lists.`);
+}
+
+// --- council meetings and decisions -----------------------------------------
+
+type MeetingPayload = { attendance: Attendee[]; decisions: { summary: string; result: string; votes: Vote[] }[] };
+
+/** Re-reads everything the browser sent; only known values get through. */
+function readMeetingPayload(raw: string): MeetingPayload | null {
+  try {
+    const data = JSON.parse(raw) as MeetingPayload;
+    const attendance = data.attendance.slice(0, 50).map((a) => ({
+      nameEn: String(a.nameEn ?? "").slice(0, 120),
+      nameDv: String(a.nameDv ?? "").slice(0, 120),
+      status: oneOf(ATTENDANCE, a.status, "ABSENT"),
+    }));
+    const decisions = data.decisions.slice(0, 100).map((d) => ({
+      summary: String(d.summary ?? "").trim().slice(0, 2000),
+      result: RESULTS.find((r) => r === d.result) ?? "",
+      // Only members who were present can have a vote.
+      votes: attendance.map((a, i): Vote => (a.status === "PRESENT" ? (VOTES.find((v) => v === d.votes?.[i]) ?? "") : "")),
+    }));
+    return { attendance, decisions };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMeeting(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = idOf(fd);
+  let savedId = 0;
+  try {
+    const number = int(fd, "number");
+    const dateRaw = str(fd, "date", 10);
+    const date = parseLocalInput(dateRaw);
+    if (number < 1) return fail("Enter the meeting number.");
+    if (!date) return fail("Enter the meeting date.");
+
+    const payload = readMeetingPayload(String(fd.get("payload") ?? ""));
+    if (!payload) return fail("The form could not be read. Reload the page and try again.");
+    const published = bool(fd, "published");
+    // A completely blank decision row is simply dropped.
+    const decisions = payload.decisions.filter((d) => d.summary || d.result || d.votes.some(Boolean));
+
+    for (const [i, d] of decisions.entries()) {
+      const label = `Decision ${number}/${i + 1}`;
+      if (!d.summary) return fail(`${label} needs a summary.`);
+      if (!published) continue;
+      if (!d.result) return fail(`${label}: choose a result before publishing.`);
+      const missing = payload.attendance.some((a, n) => a.status === "PRESENT" && !d.votes[n]);
+      if (missing && d.result !== "DEFERRED") return fail(`${label}: record a vote for every member present before publishing.`);
+    }
+    if (published && decisions.length === 0) return fail("Add at least one decision before publishing.");
+
+    const year = dateRaw.slice(0, 4);
+    const clash = await prisma.meeting.findFirst({
+      where: {
+        number,
+        date: { gte: parseLocalInput(`${year}-01-01`)!, lte: parseLocalInput(`${year}-12-31`, true)! },
+        ...(id ? { id: { not: id } } : {}),
+      },
+    });
+    if (clash) return fail(`Meeting ${number} of ${year} already exists.`);
+
+    const existing = id ? await prisma.meeting.findUnique({ where: { id } }) : null;
+    if (id && !existing) return fail("This meeting no longer exists.");
+
+    const file = await fileChange(fd, "minutes", "document");
+    if (file && file !== "removed" && file.ext !== "pdf") {
+      await removeUpload(file.url);
+      return fail("The minutes must be a PDF file.");
+    }
+
+    const data = {
+      number,
+      date,
+      type: oneOf(MEETING_TYPES, str(fd, "type"), "REGULAR"),
+      title: str(fd, "title", 160),
+      published,
+      attendance: JSON.stringify(payload.attendance),
+      ...(file === "removed" ? { minutesUrl: "", minutesName: "", minutesSize: 0 } : {}),
+      ...(file && file !== "removed" ? { minutesUrl: file.url, minutesName: file.name, minutesSize: file.size } : {}),
+    };
+    const rows = decisions.map((d, i) => ({ position: i + 1, summary: d.summary, result: d.result, votes: JSON.stringify(d.votes) }));
+
+    if (existing) {
+      await prisma.meeting.update({ where: { id: existing.id }, data: { ...data, decisions: { deleteMany: {}, create: rows } } });
+      savedId = existing.id;
+      if (file) await removeUpload(existing.minutesUrl);
+    } else {
+      savedId = (await prisma.meeting.create({ data: { ...data, decisions: { create: rows } } })).id;
+    }
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  // A new meeting moves to its edit page so a second save cannot create a copy.
+  redirect(id ? "/admin/decisions?saved=1" : `/admin/decisions/${savedId}?saved=1`);
+}
+
+export async function deleteMeeting(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  if (id) {
+    const item = await prisma.meeting.findUnique({ where: { id } });
+    if (item) {
+      await prisma.meeting.delete({ where: { id } });
+      await removeUpload(item.minutesUrl);
+    }
+  }
+  refresh();
+  redirect("/admin/decisions?deleted=1");
 }
 
 // --- downloads --------------------------------------------------------------

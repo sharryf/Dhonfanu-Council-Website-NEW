@@ -19,10 +19,12 @@ export const NEWS_CATEGORY_LABELS: Record<NewsCategory, string> = {
   EVENTS: "Events",
 };
 
-export const MEMBER_GROUPS = ["COUNCIL", "WDC", "ADMIN"] as const;
+export const MEMBER_GROUPS = ["COUNCIL", "WDC", "ADMIN", "PAST", "PAST_WDC"] as const;
 export type MemberGroup = (typeof MEMBER_GROUPS)[number];
 export const MEMBER_GROUP_LABELS: Record<MemberGroup, string> = {
-  COUNCIL: "Council",
+  COUNCIL: "Council (current term)",
+  PAST: "Past councillors (previous terms)",
+  PAST_WDC: "Past WDC members (previous terms)",
   WDC: "Women's Development Committee",
   ADMIN: "Secretariat / Administration",
 };

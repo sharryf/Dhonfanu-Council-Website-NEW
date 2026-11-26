@@ -12,6 +12,7 @@ export function navItems(t: Dict): NavItem[] {
     { href: "/announcements", label: t.nav.announcements },
     { href: "/news", label: t.nav.news },
     { href: "/council", label: t.nav.council },
+    { href: "/decisions", label: t.nav.decisions },
     { href: "/about", label: t.nav.about },
     { href: "/downloads", label: t.nav.downloads },
     { href: "/services", label: t.nav.services },

@@ -107,7 +107,9 @@ async function main() {
   await prisma.submission.deleteMany();
   await prisma.announcement.deleteMany();
   await prisma.news.deleteMany();
+  await prisma.meeting.deleteMany(); // decisions are removed with their meeting
   await prisma.member.deleteMany();
+  await prisma.pastTerm.deleteMany();
   await prisma.document.deleteMany();
   await prisma.service.deleteMany();
   await prisma.pageContent.deleteMany();
@@ -311,6 +313,14 @@ async function main() {
       { group: "COUNCIL", order: 1, term, nameEn: "Ahmed Shifaz", nameDv: "އަޙްމަދު ޝިފާޒް", roleEn: "Council President", roleDv: "ކައުންސިލްގެ ރައީސް", phone: "+960 790 0101", email: "president@dhonfanu.gov.mv" },
       { group: "COUNCIL", order: 2, term, nameEn: "Ibrahim Nazeer", nameDv: "އިބްރާހީމް ނަޒީރު", roleEn: "Council Vice President", roleDv: "ކައުންސިލްގެ ނައިބު ރައީސް" },
       { group: "COUNCIL", order: 3, term, nameEn: "Aminath Shaheema", nameDv: "އާމިނަތު ޝަހީމާ", roleEn: "Council Member", roleDv: "ކައުންސިލްގެ މެންބަރު" },
+      { group: "PAST", order: 1, term: "2021 – 2026", nameEn: "Mohamed Rilwan", nameDv: "މުޙައްމަދު ރިލްވާން", roleEn: "Council President", roleDv: "ކައުންސިލްގެ ރައީސް" },
+      { group: "PAST", order: 2, term: "2021 – 2026", nameEn: "Hassan Waheed", nameDv: "ޙަސަން ވަހީދު", roleEn: "Council Vice President", roleDv: "ކައުންސިލްގެ ނައިބު ރައީސް" },
+      { group: "PAST", order: 3, term: "2021 – 2026", nameEn: "Ali Naseem", nameDv: "ޢަލީ ނަސީމް", roleEn: "Council Member", roleDv: "ކައުންސިލްގެ މެންބަރު" },
+      { group: "PAST", order: 1, term: "2017 – 2021", nameEn: "Abdulla Saeed", nameDv: "ޢަބްދުﷲ ސަޢީދު", roleEn: "Council President", roleDv: "ކައުންސިލްގެ ރައީސް" },
+      { group: "PAST", order: 2, term: "2017 – 2021", nameEn: "Ismail Shareef", nameDv: "އިސްމާޢީލް ޝަރީފް", roleEn: "Council Member", roleDv: "ކައުންސިލްގެ މެންބަރު" },
+      { group: "PAST_WDC", order: 1, term: "2021 – 2026", nameEn: "Aishath Naila", nameDv: "ޢާއިޝަތު ނައިލާ", roleEn: "WDC President", roleDv: "ކޮމިޓީގެ ރައީސާ" },
+      { group: "PAST_WDC", order: 2, term: "2021 – 2026", nameEn: "Mariyam Shaufa", nameDv: "މަރްޔަމް ޝައުފާ", roleEn: "WDC Member", roleDv: "ކޮމިޓީގެ މެންބަރު" },
+      { group: "PAST_WDC", order: 1, term: "2017 – 2021", nameEn: "Hawwa Nazima", nameDv: "ޙައްވާ ނާޒިމާ", roleEn: "WDC President", roleDv: "ކޮމިޓީގެ ރައީސާ" },
       { group: "WDC", order: 1, term, nameEn: "Fathimath Zuhura", nameDv: "ފާޠިމަތު ޒުހުރާ", roleEn: "WDC President", roleDv: "ކޮމިޓީގެ ރައީސާ" },
       { group: "WDC", order: 2, term, nameEn: "Mariyam Nisha", nameDv: "މަރްޔަމް ނިޝާ", roleEn: "WDC Vice President", roleDv: "ކޮމިޓީގެ ނައިބު ރައީސާ" },
       { group: "WDC", order: 3, term, nameEn: "Aishath Leena", nameDv: "ޢާއިޝަތު ލީނާ", roleEn: "WDC Member", roleDv: "ކޮމިޓީގެ މެންބަރު" },
@@ -321,6 +331,32 @@ async function main() {
       { group: "ADMIN", order: 3, term: "", nameEn: "Yoosuf Naaif", nameDv: "ޔޫސުފް ނާއިފް", roleEn: "Finance Officer", roleDv: "ފައިނޭންސް އޮފިސަރ" },
       { group: "ADMIN", order: 4, term: "", nameEn: "Shazna Ibrahim", nameDv: "ޝަޒްނާ އިބްރާހީމް", roleEn: "Administrative Officer", roleDv: "އެޑްމިނިސްޓްރޭޓިވް އޮފިސަރ" },
     ],
+  });
+
+  // One sample council meeting with recorded votes
+  const minutes = writePdf("meeting-1-minutes.pdf", "Council Meeting 1 - Minutes", ["Sample minutes of a council meeting."], 2);
+  const councillors = await prisma.member.findMany({ where: { group: "COUNCIL" }, orderBy: [{ order: "asc" }, { id: "asc" }] });
+  await prisma.meeting.create({
+    data: {
+      number: 1,
+      date: daysFromNow(-4),
+      published: true,
+      attendance: JSON.stringify(councillors.map((m) => ({ nameEn: m.nameEn, nameDv: m.nameDv, status: "PRESENT" }))),
+      minutesUrl: minutes.url,
+      minutesName: minutes.name,
+      minutesSize: minutes.size,
+      decisions: {
+        create: [
+          { position: 1, result: "PASSED", summary: "ރަށުގެ މަގުބައްތި މަރާމާތުކުރުމަށް ކައުންސިލުން ނިންމިއެވެ.", votes: JSON.stringify(councillors.map(() => "FOR")) },
+          {
+            position: 2,
+            result: "PASSED",
+            summary: "ޒުވާނުންގެ ކުޅިވަރު މުބާރާތަކަށް އެހީވުމަށް ނިންމިއެވެ.",
+            votes: JSON.stringify(councillors.map((_, i) => (i === councillors.length - 1 ? "AGAINST" : "FOR"))),
+          },
+        ],
+      },
+    },
   });
 
   // Announcements, tenders and vacancies

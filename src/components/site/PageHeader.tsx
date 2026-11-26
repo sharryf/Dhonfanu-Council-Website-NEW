@@ -6,11 +6,14 @@ export function PageHeader({
   subtitle,
   crumbs = [],
   homeLabel,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
   crumbs?: { href?: string; label: string }[];
   homeLabel: string;
+  /** Centred, smaller heading for long titles such as meeting names. */
+  compact?: boolean;
 }) {
   return (
     <div className="navy-pattern text-white">
@@ -38,10 +41,15 @@ export function PageHeader({
             ))}
           </ol>
         </nav>
-        <h1 className="max-w-3xl text-3xl font-bold sm:text-4xl" dir="auto">
+        <h1
+          className={compact ? "mx-auto max-w-2xl text-balance text-center text-2xl font-bold sm:text-3xl" : "max-w-3xl text-3xl font-bold sm:text-4xl"}
+          dir="auto"
+        >
           {title}
         </h1>
-        {subtitle && <p className="font-sub mt-2 max-w-2xl text-sm text-white/75 sm:text-base">{subtitle}</p>}
+        {subtitle && (
+          <p className={`font-sub mt-2 max-w-2xl text-sm text-white/75 sm:text-base ${compact ? "mx-auto text-center" : ""}`}>{subtitle}</p>
+        )}
       </div>
     </div>
   );

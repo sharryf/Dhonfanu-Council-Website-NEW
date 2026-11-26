@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { Compass, Lightbulb } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ChevronDown, Compass, Lightbulb } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getContext, getLocale, getPageContent } from "@/lib/site";
 import { getDict, pick } from "@/lib/i18n";
+import { termStartYear } from "@/lib/terms";
 import { PageHeader } from "@/components/site/PageHeader";
-import { EmptyState, MemberCard } from "@/components/site/cards";
+import { EmptyState, MemberCard, PastMemberCard } from "@/components/site/cards";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDict(await getLocale());
@@ -23,6 +25,14 @@ export default async function CouncilPage() {
   const wdc = members.filter((m) => m.group === "WDC");
   const admin = members.filter((m) => m.group === "ADMIN");
   const [president, ...councillors] = council;
+
+  // Past councillors grouped by term, newest term first (by the first year in the term text).
+  const termMap = new Map<string, typeof members>();
+  for (const m of members.filter((m) => m.group === "PAST" || m.group === "PAST_WDC")) {
+    const key = m.term.trim();
+    termMap.set(key, [...(termMap.get(key) ?? []), m]);
+  }
+  const pastTerms = [...termMap.entries()].sort((a, b) => termStartYear(b[0]) - termStartYear(a[0]));
 
   const statements = [
     { icon: Compass, label: t.council.mission, content: mission },
@@ -55,6 +65,11 @@ export default async function CouncilPage() {
             ))}
           </section>
         )}
+
+        <Link href="/decisions" className="btn-primary justify-self-start">
+          {t.decisions.title}
+          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
+        </Link>
 
         {/* Council hierarchy: president first, then the other members */}
         <section aria-labelledby="council-heading">
@@ -96,6 +111,46 @@ export default async function CouncilPage() {
             </div>
           </section>
         ))}
+
+        {pastTerms.length > 0 && (
+          <section aria-labelledby="past-heading">
+            <h2 id="past-heading" className="section-title">
+              {t.council.pastTerms}
+            </h2>
+            <p className="mb-6 mt-1 text-sm text-navy/60">{t.council.pastTermsHint}</p>
+            <div className="grid gap-3">
+              {pastTerms.map(([term, list], i) => (
+                <details key={term} open={i === 0} className="card group overflow-hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-bold text-navy sm:px-6 [&::-webkit-details-marker]:hidden">
+                    <span>
+                      {t.council.term}: <bdi dir="ltr">{term || "—"}</bdi>
+                    </span>
+                    <ChevronDown className="size-5 text-teal transition-transform group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <div className="grid gap-5 border-t border-navy/5 p-4 sm:px-6">
+                    {[
+                      { id: "PAST", title: t.council.councillors },
+                      { id: "PAST_WDC", title: t.council.wdc },
+                    ].map((sub) => {
+                      const people = list.filter((m) => m.group === sub.id);
+                      if (people.length === 0) return null;
+                      return (
+                        <div key={sub.id}>
+                          <h3 className="mb-2 text-sm font-bold text-teal">{sub.title}</h3>
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {people.map((m) => (
+                              <PastMemberCard key={m.id} member={m} locale={locale} />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </>
   );

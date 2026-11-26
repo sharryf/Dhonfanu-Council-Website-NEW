@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   ExternalLink,
   FileText,
+  Gavel,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -25,6 +26,7 @@ const LINKS = [
   { href: "/admin/submissions", label: "Citizen inbox", icon: Inbox },
   { href: "/admin/announcements", label: "Announcements & tenders", icon: Megaphone },
   { href: "/admin/news", label: "News & updates", icon: Newspaper },
+  { href: "/admin/decisions", label: "Meetings & decisions", icon: Gavel },
   { href: "/admin/members", label: "Council, WDC & staff", icon: Users },
   { href: "/admin/documents", label: "Downloads", icon: FileText },
   { href: "/admin/services", label: "E-Services", icon: Zap },

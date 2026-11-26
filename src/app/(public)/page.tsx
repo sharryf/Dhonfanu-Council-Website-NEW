@@ -3,7 +3,7 @@ import { ArrowRight, Clock, Download, FileText, MapPin, MessageSquareWarning, Ph
 import { prisma } from "@/lib/db";
 import { getContext, getPageContent } from "@/lib/site";
 import { pick } from "@/lib/i18n";
-import { formatBytes, telHref } from "@/lib/format";
+import { formatBytes, formatDate, telHref } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { HeroVideo } from "@/components/site/HeroVideo";
 import { SearchForm } from "@/components/site/SearchForm";
@@ -12,7 +12,7 @@ import { AnnouncementItem, EmptyState, NewsCard, SectionHeading } from "@/compon
 export default async function HomePage() {
   const { locale, t, site } = await getContext();
 
-  const [services, stats, announcements, news, documents, intro, hanifaru] = await Promise.all([
+  const [services, stats, announcements, news, documents, intro, hanifaru, meetings] = await Promise.all([
     prisma.service.findMany({ where: { active: true, featured: true }, orderBy: [{ order: "asc" }, { id: "asc" }], take: 6 }),
     prisma.islandStat.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }], take: 4 }),
     prisma.announcement.findMany({ where: { published: true }, orderBy: [{ publishDate: "desc" }, { id: "desc" }], take: 5 }),
@@ -20,6 +20,12 @@ export default async function HomePage() {
     prisma.document.findMany({ where: { published: true }, orderBy: [{ publishedAt: "desc" }, { id: "desc" }], take: 4 }),
     getPageContent("about.intro"),
     getPageContent("about.hanifaru"),
+    prisma.meeting.findMany({
+      where: { published: true },
+      orderBy: [{ date: "desc" }, { number: "desc" }],
+      take: 3,
+      include: { _count: { select: { decisions: true } } },
+    }),
   ]);
 
   const heroTitle = pick(locale, site.heroTitleEn, site.heroTitleDv) || pick(locale, site.councilNameEn, site.councilNameDv);
@@ -64,19 +70,19 @@ export default async function HomePage() {
           {services.length > 0 && (
             <div className="mt-7">
               <p className="mb-2.5 text-xs font-bold uppercase tracking-widest text-aqua">{t.home.eServices}</p>
-              <ul className="flex flex-wrap gap-2">
+              <ul className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {services.map((s) => (
                   <li key={s.id}>
                     <Link
                       href={`/services#service-${s.id}`}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-teal hover:ring-teal"
+                      className="flex h-full w-full items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-2.5 text-sm sm:inline-flex sm:w-auto sm:rounded-full sm:px-4 sm:py-2 font-semibold text-white ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-teal hover:ring-teal"
                     >
                       <Icon name={s.icon} className="size-4 text-aqua" />
                       <span dir="auto">{pick(locale, s.titleEn, s.titleDv)}</span>
                     </Link>
                   </li>
                 ))}
-                <li>
+                <li className="col-span-2 sm:col-auto">
                   <Link
                     href="/services"
                     className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-aqua hover:text-white"
@@ -168,6 +174,31 @@ export default async function HomePage() {
               {t.common.contactUs}
             </Link>
           </div>
+
+          {meetings.length > 0 && (
+            <div className="card p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-navy">{t.decisions.title}</h2>
+                <Link href="/decisions" className="text-xs font-semibold text-teal hover:underline">
+                  {t.common.viewAll}
+                </Link>
+              </div>
+              <ul className="divide-y divide-navy/5">
+                {meetings.map((m) => (
+                  <li key={m.id}>
+                    <Link href={`/decisions/${m.id}`} className="group block py-2.5">
+                      <span className="block text-sm font-semibold text-navy group-hover:text-teal">
+                        <bdi>{m.title || `${t.decisions.meeting} ${m.number}`}</bdi>
+                      </span>
+                      <span className="block text-[11px] text-navy/50">
+                        {formatDate(m.date, locale)} · {t.decisions.count}: <bdi dir="ltr">{m._count.decisions}</bdi>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {documents.length > 0 && (
             <div className="card p-5">

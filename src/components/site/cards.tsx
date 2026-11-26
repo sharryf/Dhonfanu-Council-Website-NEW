@@ -174,6 +174,28 @@ export function MemberCard({ member, locale, t, featured = false }: { member: Me
   );
 }
 
+/** Compact card for past councillors: photo, name and role only. */
+export function PastMemberCard({ member, locale }: { member: Member; locale: Locale }) {
+  return (
+    <article className="card flex items-center gap-3 p-3">
+      <img
+        src={member.photoUrl || "/images/avatar.svg"}
+        alt=""
+        loading="lazy"
+        className="size-14 shrink-0 rounded-full bg-aqua-soft object-cover ring-2 ring-aqua/60"
+      />
+      <div className="min-w-0">
+        <h3 className="text-sm font-bold text-navy" dir="auto">
+          {pick(locale, member.nameEn, member.nameDv)}
+        </h3>
+        <p className="text-xs font-semibold text-teal" dir="auto">
+          {pick(locale, member.roleEn, member.roleDv)}
+        </p>
+      </div>
+    </article>
+  );
+}
+
 export function SectionHeading({
   title,
   hint,

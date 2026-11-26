@@ -14,7 +14,8 @@ function isActive(pathname: string, href: string) {
 export function DesktopNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Primary" className="hidden items-center gap-0.5 lg:flex">
+    // English labels are wider, so the full menu needs a wider screen than Dhivehi does.
+    <nav aria-label="Primary" className="hidden items-center gap-0.5 ltr:xl:flex rtl:lg:flex">
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -22,7 +23,7 @@ export function DesktopNav({ items }: { items: NavItem[] }) {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+            className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${
               active ? "bg-teal text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
             }`}
           >
@@ -40,7 +41,7 @@ export function MobileNav({ items, menuLabel, closeLabel }: { items: NavItem[]; 
 
 
   return (
-    <div className="lg:hidden">
+    <div className="ltr:xl:hidden rtl:lg:hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

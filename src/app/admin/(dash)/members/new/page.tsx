@@ -3,12 +3,12 @@ import { MemberForm } from "../form";
 
 export const metadata = { title: "Add person" };
 
-export default async function NewMember({ searchParams }: { searchParams: Promise<{ group?: string }> }) {
-  const { group } = await searchParams;
+export default async function NewMember({ searchParams }: { searchParams: Promise<{ group?: string; term?: string }> }) {
+  const { group, term } = await searchParams;
   return (
     <>
       <AdminHeader title="Add person" backHref="/admin/members" />
-      <MemberForm defaultGroup={group} />
+      <MemberForm defaultGroup={group} defaultTerm={term} />
     </>
   );
 }

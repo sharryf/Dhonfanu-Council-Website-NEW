@@ -33,7 +33,6 @@ export function SearchForm({
         required
         minLength={2}
         maxLength={80}
-        dir="auto"
         className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base text-navy placeholder:text-navy/40 focus:outline-none"
       />
       <button type="submit" className="btn-primary shrink-0 px-5 py-3">

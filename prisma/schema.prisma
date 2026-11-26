@@ -139,6 +139,56 @@ model Member {
   @@index([group, order])
 }
 
+/// A previous term of office. Past members are linked to it by `Member.term` = `label`.
+model PastTerm {
+  id        Int      @id @default(autoincrement())
+  label     String   @unique
+  startYear Int
+  endYear   Int
+  createdAt DateTime @default(now())
+}
+
+/// A weekly official council meeting.
+model Meeting {
+  id     Int      @id @default(autoincrement())
+  number Int
+  date   DateTime
+  /// REGULAR | EMERGENCY
+  type   String   @default("REGULAR")
+  /// Optional name typed by staff; blank shows "Meeting <number>"
+  title  String   @default("")
+
+  /// JSON snapshot of who was listed: [{ nameEn, nameDv, status }]
+  attendance String @default("[]")
+
+  minutesUrl  String @default("")
+  minutesName String @default("")
+  minutesSize Int    @default(0)
+
+  published Boolean    @default(false)
+  decisions Decision[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([published, date])
+}
+
+model Decision {
+  id        Int     @id @default(autoincrement())
+  meetingId Int
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  position  Int
+  /// Dhivehi summary
+  summary   String
+  /// PASSED | REJECTED | DEFERRED | "" (draft)
+  result    String  @default("")
+  /// JSON array aligned with Meeting.attendance: "FOR" | "AGAINST" | ""
+  votes     String  @default("[]")
+
+  @@index([meetingId, position])
+}
+
 /// Downloads: forms, regulations, budgets, plans and reports.
 model Document {
   id Int @id @default(autoincrement())
