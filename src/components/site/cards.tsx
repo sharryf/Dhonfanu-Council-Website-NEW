@@ -3,14 +3,18 @@ import { ArrowRight, CalendarDays, Clock, Download, Eye, Hash, Mail, Phone } fro
 import type { Announcement, Member, News } from "@prisma/client";
 import { pick, type Dict, type Locale } from "@/lib/i18n";
 import { deadlineStatus, formatBytes, formatDate, formatDateTime, telHref } from "@/lib/format";
-import { oneOf, ANNOUNCEMENT_CATEGORIES, NEWS_CATEGORIES } from "@/lib/constants";
+import { oneOf, ANNOUNCEMENT_CATEGORIES } from "@/lib/constants";
 
 export function StatusBadge({ deadline, t }: { deadline: Date | null; t: Dict }) {
   const status = deadlineStatus(deadline);
   if (status === null) return null;
   return status ? (
     <span className="badge-teal">
-      <span className="size-1.5 rounded-full bg-aqua" aria-hidden="true" />
+      {/* Live dot: a ring pings out from it; still for visitors who prefer reduced motion. */}
+      <span className="relative flex size-1.5" aria-hidden="true">
+        <span className="absolute inline-flex size-full animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] rounded-full bg-aqua opacity-75 motion-reduce:hidden" />
+        <span className="relative inline-flex size-1.5 rounded-full bg-aqua" />
+      </span>
       {t.common.open}
     </span>
   ) : (
@@ -55,9 +59,10 @@ export function AnnouncementItem({ item, locale, t }: { item: Announcement; loca
           <CategoryBadge category={item.category} t={t} />
           <StatusBadge deadline={item.deadline} t={t} />
           {item.refNumber && (
-            <span className="inline-flex items-center gap-1 text-xs text-navy/55">
+            // The # belongs to the Latin reference code, so the pair reads left to right on Dhivehi pages too.
+            <span dir="ltr" className="inline-flex items-center gap-1 text-xs text-navy/55">
               <Hash className="size-3" aria-hidden="true" />
-              <bdi dir="ltr">{item.refNumber}</bdi>
+              <span>{item.refNumber}</span>
             </span>
           )}
         </div>
@@ -90,10 +95,22 @@ export function AnnouncementItem({ item, locale, t }: { item: Announcement; loca
   );
 }
 
-export function NewsCard({ item, locale, t, large = false }: { item: News; locale: Locale; t: Dict; large?: boolean }) {
+export function NewsCard({
+  item,
+  locale,
+  t,
+  category,
+  large = false,
+}: {
+  item: News;
+  locale: Locale;
+  t: Dict;
+  /** The category name in the visitor's language. */
+  category: string;
+  large?: boolean;
+}) {
   const title = pick(locale, item.titleEn, item.titleDv);
   const excerpt = pick(locale, item.excerptEn, item.excerptDv);
-  const cat = oneOf(NEWS_CATEGORIES, item.category, "COUNCIL");
   return (
     <article className="card group relative flex h-full flex-col overflow-hidden transition-shadow hover:shadow-lift">
       <div className={`relative overflow-hidden bg-aqua-soft ${large ? "aspect-[16/9]" : "aspect-[16/10]"}`}>
@@ -103,7 +120,7 @@ export function NewsCard({ item, locale, t, large = false }: { item: News; local
           loading="lazy"
           className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
-        <span className="badge-aqua absolute start-3 top-3 shadow-sm">{t.newsCat[cat]}</span>
+        {category && <span className="badge-aqua absolute start-3 top-3 shadow-sm">{category}</span>}
       </div>
       <div className="flex flex-1 flex-col p-5">
         <p className="font-sub mb-1.5 text-xs font-semibold text-teal">{formatDate(item.publishedAt, locale)}</p>

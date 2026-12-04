@@ -216,6 +216,17 @@ html[lang="dv"] .prose-civic,
 .prose-civic[lang="dv"] {
   line-height: 2.15;
 }
+/* Long Dhivehi reading text (articles, announcements, decisions) uses the lighter
+   MV Typewriter; A Waheed is too heavy for whole paragraphs. */
+html[lang="dv"] :is(.prose-civic, .font-read),
+:is(.prose-civic, .font-read)[lang="dv"] {
+  font-family: var(--font-thaana-sub);
+}
+/* Sub-headings inside articles stay in A Waheed so they stand out from the text. */
+html[lang="dv"] .prose-civic :is(h2, h3, h4),
+.prose-civic[lang="dv"] :is(h2, h3, h4) {
+  font-family: var(--font-thaana);
+}
 .prose-civic > * + * {
   margin-top: 1.1em;
 }

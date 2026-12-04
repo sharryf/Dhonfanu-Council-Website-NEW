@@ -23,6 +23,9 @@ model AdminUser {
 model SiteConfig {
   id Int @id @default(1)
 
+  /// Current council term (ދައުރު); new meetings start with it.
+  councilTerm Int @default(5)
+
   councilNameEn String @default("Dhonfanu Council")
   councilNameDv String @default("ދޮންފަނު ކައުންސިލް")
   taglineEn     String @default("")
@@ -104,7 +107,7 @@ model News {
   contentDv String @default("")
 
   imageUrl String @default("")
-  /// COUNCIL | COMMUNITY | ENVIRONMENT | DEVELOPMENT | EVENTS
+  /// Key of a NewsCategory (e.g. COUNCIL). Kept as plain text so renaming a category never touches articles.
   category String @default("COUNCIL")
 
   published   Boolean  @default(false)
@@ -114,6 +117,16 @@ model News {
   updatedAt   DateTime @updatedAt
 
   @@index([published, publishedAt])
+}
+
+/// News categories, editable in the admin. The key never changes; it is what articles store and what the ?category= filter uses.
+model NewsCategory {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  nameEn    String
+  nameDv    String   @default("")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
 }
 
 /// Councillors, WDC members and secretariat leadership.
@@ -151,11 +164,14 @@ model PastTerm {
 /// A weekly official council meeting.
 model Meeting {
   id     Int      @id @default(autoincrement())
+  /// Council term (ދައުރު) the meeting belongs to, e.g. 5
+  term   Int      @default(0)
+  /// Counted separately for each term and type: the 26th regular, the 3rd emergency…
   number Int
   date   DateTime
   /// REGULAR | EMERGENCY
   type   String   @default("REGULAR")
-  /// Optional name typed by staff; blank shows "Meeting <number>"
+  /// Optional custom name; blank uses the automatic name built from term, number and type
   title  String   @default("")
 
   /// JSON snapshot of who was listed: [{ nameEn, nameDv, status }]
@@ -165,6 +181,11 @@ model Meeting {
   minutesName String @default("")
   minutesSize Int    @default(0)
 
+  /// Signed decisions document (PDF), separate from the minutes
+  decisionsUrl  String @default("")
+  decisionsName String @default("")
+  decisionsSize Int    @default(0)
+
   published Boolean    @default(false)
   decisions Decision[]
 
@@ -172,6 +193,7 @@ model Meeting {
   updatedAt DateTime @updatedAt
 
   @@index([published, date])
+  @@index([term, type, number])
 }
 
 model Decision {
@@ -181,7 +203,7 @@ model Decision {
   position  Int
   /// Dhivehi summary
   summary   String
-  /// PASSED | REJECTED | DEFERRED | "" (draft)
+  /// PASSED | REJECTED | "" (draft)
   result    String  @default("")
   /// JSON array aligned with Meeting.attendance: "FOR" | "AGAINST" | ""
   votes     String  @default("[]")
@@ -231,6 +253,9 @@ model Service {
   featured Boolean @default(true)
   active   Boolean @default(true)
   order    Int     @default(0)
+
+  /// JSON: custom request-form fields (src/lib/form-fields.ts)
+  fields String @default("[]")
 
   submissions Submission[]
 
@@ -286,6 +311,8 @@ model Submission {
   email   String @default("")
   subject String @default("")
   message String
+  /// JSON snapshot of custom field answers
+  answers String @default("[]")
 
   serviceId Int?
   service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)

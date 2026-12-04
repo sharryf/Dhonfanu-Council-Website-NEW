@@ -4,7 +4,8 @@ import { Search } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getContext, getLocale } from "@/lib/site";
 import { getDict } from "@/lib/i18n";
-import { formatDate, toDateInput } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { MEETING_TYPES, meetingName, termName } from "@/lib/meetings";
 import { PageHeader } from "@/components/site/PageHeader";
 import { EmptyState } from "@/components/site/cards";
 
@@ -13,20 +14,20 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.decisions.title, description: t.decisions.subtitle };
 }
 
-export default async function DecisionsPage({ searchParams }: { searchParams: Promise<{ year?: string; q?: string }> }) {
+export default async function DecisionsPage({ searchParams }: { searchParams: Promise<{ term?: string; type?: string; q?: string }> }) {
   const { locale, t } = await getContext();
   const sp = await searchParams;
   const q = String(sp.q ?? "").trim().slice(0, 80);
 
   const meetings = await prisma.meeting.findMany({
     where: { published: true, ...(q ? { decisions: { some: { summary: { contains: q } } } } : {}) },
-    orderBy: [{ date: "desc" }, { number: "desc" }],
+    orderBy: [{ date: "desc" }, { term: "desc" }, { number: "desc" }],
     include: { decisions: { orderBy: { position: "asc" } } },
   });
-  const yearOf = (d: Date) => toDateInput(d).slice(0, 4);
-  const years = [...new Set(meetings.map((m) => yearOf(m.date)))];
-  const year = years.includes(sp.year ?? "") ? sp.year! : "";
-  const shown = year ? meetings.filter((m) => yearOf(m.date) === year) : meetings;
+  const terms = [...new Set(meetings.map((m) => m.term).filter((n) => n > 0))].sort((a, b) => b - a);
+  const term = terms.find((n) => String(n) === sp.term) ?? 0;
+  const type = MEETING_TYPES.find((x) => x === sp.type) ?? "";
+  const shown = meetings.filter((m) => (!term || m.term === term) && (!type || m.type === type));
 
   return (
     <>
@@ -47,13 +48,20 @@ export default async function DecisionsPage({ searchParams }: { searchParams: Pr
             aria-label={t.decisions.searchPlaceholder}
             className="input min-w-48 flex-1"
           />
-          <select name="year" defaultValue={year} aria-label={t.decisions.year} className="input w-auto">
-            <option value="">{t.decisions.allYears}</option>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
+          {terms.length > 1 && (
+            <select name="term" defaultValue={term || ""} aria-label={t.decisions.term} className="input w-auto">
+              <option value="">{t.decisions.allTerms}</option>
+              {terms.map((n) => (
+                <option key={n} value={n}>
+                  {termName(n, locale)}
+                </option>
+              ))}
+            </select>
+          )}
+          <select name="type" defaultValue={type} aria-label={t.decisions.allTypes} className="input w-auto">
+            <option value="">{t.decisions.allTypes}</option>
+            <option value="REGULAR">{t.decisions.regular}</option>
+            <option value="EMERGENCY">{t.decisions.emergency}</option>
           </select>
           <button type="submit" className="btn-primary">
             <Search className="size-4" aria-hidden="true" />
@@ -70,9 +78,9 @@ export default async function DecisionsPage({ searchParams }: { searchParams: Pr
               return (
                 <li key={m.id}>
                   <Link href={`/decisions/${m.id}`} className="card block p-5 hover:ring-1 hover:ring-teal">
-                    <p className="font-bold text-navy">
-                      <bdi>{m.title || `${t.decisions.meeting} ${m.number}`}</bdi>
-                      {m.type === "EMERGENCY" && <span className="badge-navy ms-2">{t.decisions.emergency}</span>}
+                    <p className="flex flex-wrap items-center gap-2 font-bold text-navy">
+                      <bdi>{meetingName(m, locale)}</bdi>
+                      {m.type === "EMERGENCY" && <span className="badge-navy">{t.decisions.emergencyBadge}</span>}
                     </p>
                     <p className="font-sub mt-1 text-sm text-navy/60">
                       {formatDate(m.date, locale)} · {t.decisions.count}: <bdi dir="ltr">{m.decisions.length}</bdi>

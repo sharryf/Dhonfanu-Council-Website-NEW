@@ -3,6 +3,8 @@ import { ANNOUNCEMENT_CATEGORIES, ANNOUNCEMENT_CATEGORY_LABELS } from "@/lib/con
 import { toDateInput, toDateTimeInput } from "@/lib/format";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Bilingual, Checkbox, FileInput, Grid, Section, Select, TextInput } from "@/components/admin/fields";
+import { RichText } from "@/components/admin/RichText";
+import { toRichHtml } from "@/lib/sanitize";
 import { saveAnnouncement } from "../../actions";
 
 export function AnnouncementForm({ item }: { item?: Announcement }) {
@@ -32,7 +34,11 @@ export function AnnouncementForm({ item }: { item?: Announcement }) {
 
       <Section title="Content" description="Fill in one or both languages. If one is left blank the other is shown to all visitors.">
         <Bilingual label="Title" name="title" en={item?.titleEn} dv={item?.titleDv} />
-        <Bilingual label="Details" name="content" en={item?.contentEn} dv={item?.contentDv} multiline rows={9} />
+      </Section>
+
+      <Section title="Announcement text" description="Write in one or both languages. Pasted text is inserted without formatting.">
+        <RichText label="Details (English)" name="contentEn" defaultValue={toRichHtml(item?.contentEn ?? "")} />
+        <RichText label="Details (ދިވެހި)" name="contentDv" defaultValue={toRichHtml(item?.contentDv ?? "")} dv />
       </Section>
 
       <Section title="Attachment" description="The signed announcement, bid documents or application form.">

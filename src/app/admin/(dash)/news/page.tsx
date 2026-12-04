@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { NEWS_CATEGORIES, NEWS_CATEGORY_LABELS, oneOf } from "@/lib/constants";
+import Link from "next/link";
+import { Tags } from "lucide-react";
+import { getNewsCategories } from "@/lib/news-categories";
 import { ConfirmForm } from "@/components/admin/ActionForm";
 import { AdminHeader, EditLink, EmptyRow, Flash, Pill } from "@/components/admin/ui";
 import { deleteNews } from "../../actions";
@@ -9,11 +11,15 @@ export const metadata = { title: "News & updates" };
 
 export default async function NewsAdmin({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string }> }) {
   const sp = await searchParams;
-  const items = await prisma.news.findMany({ orderBy: [{ publishedAt: "desc" }, { id: "desc" }] });
+  const [items, cats] = await Promise.all([prisma.news.findMany({ orderBy: [{ publishedAt: "desc" }, { id: "desc" }] }), getNewsCategories()]);
 
   return (
     <>
       <AdminHeader title="News & updates" description="Articles shown on the home page and the News section." newHref="/admin/news/new" newLabel="New article" />
+      <Link href="/admin/news/categories" className="btn-outline mb-5 px-3 py-2">
+        <Tags className="size-4" aria-hidden="true" />
+        Manage categories
+      </Link>
       <Flash {...sp} />
       {items.length === 0 ? (
         <EmptyRow text="No news articles yet." />
@@ -24,7 +30,7 @@ export default async function NewsAdmin({ searchParams }: { searchParams: Promis
               <img src={n.imageUrl || "/images/placeholder.svg"} alt="" className="h-16 w-24 shrink-0 rounded-lg bg-aqua-soft object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap gap-1.5">
-                  <Pill tone="aqua">{NEWS_CATEGORY_LABELS[oneOf(NEWS_CATEGORIES, n.category, "COUNCIL")]}</Pill>
+                  <Pill tone="aqua">{cats.find((c) => c.key === n.category)?.nameEn ?? n.category}</Pill>
                   <Pill tone={n.published ? "teal" : "muted"}>{n.published ? "Published" : "Draft"}</Pill>
                   {n.featured && <Pill tone="navy">Featured</Pill>}
                 </div>

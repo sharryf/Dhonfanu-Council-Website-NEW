@@ -7,10 +7,11 @@ import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/auth";
 import { getLocale } from "@/lib/site";
 import { SUBMISSION_TYPES, oneOf } from "@/lib/constants";
+import { parseFields, readAnswers } from "@/lib/form-fields";
 
 export type ContactState = {
   ok: boolean;
-  error?: "required" | "email" | "long" | "rate" | "generic";
+  error?: "required" | "fields" | "email" | "long" | "rate" | "generic";
   reference?: string;
 } | null;
 
@@ -33,16 +34,21 @@ export async function submitContact(_prev: ContactState, fd: FormData): Promise<
     const message = text(fd, "message");
     const type = oneOf(SUBMISSION_TYPES, text(fd, "type"), "INQUIRY");
 
-    if (name.length < 2 || message.length < 5 || (!phone && !email)) return { ok: false, error: "required" };
+    const serviceIdRaw = Number.parseInt(text(fd, "serviceId"), 10);
+    const service = Number.isInteger(serviceIdRaw)
+      ? await prisma.service.findFirst({ where: { id: serviceIdRaw, active: true }, select: { id: true, fields: true } })
+      : null;
+    const fields = parseFields(service?.fields ?? "[]");
+
+    // A service with its own questions does not also need a free-text message.
+    if (name.length < 2 || (fields.length === 0 && message.length < 5) || (!phone && !email)) return { ok: false, error: "required" };
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, error: "email" };
     if (name.length > 100 || phone.length > 30 || email.length > 120 || subject.length > 150 || message.length > 4000) {
       return { ok: false, error: "long" };
     }
 
-    const serviceIdRaw = Number.parseInt(text(fd, "serviceId"), 10);
-    const service = Number.isInteger(serviceIdRaw)
-      ? await prisma.service.findUnique({ where: { id: serviceIdRaw }, select: { id: true } })
-      : null;
+    const answers = readAnswers(fields, (key) => text(fd, key));
+    if (!answers) return { ok: false, error: "fields" };
 
     const created = await prisma.submission.create({
       data: {
@@ -53,6 +59,7 @@ export async function submitContact(_prev: ContactState, fd: FormData): Promise<
         email,
         subject,
         message,
+        answers: JSON.stringify(answers),
         serviceId: service?.id ?? null,
         locale: await getLocale(),
       },

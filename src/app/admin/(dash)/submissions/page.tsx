@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Mail, Phone } from "lucide-react";
+import { Mail, Phone, Printer } from "lucide-react";
+import { parseAnswers } from "@/lib/form-fields";
 import { prisma } from "@/lib/db";
 import { formatDateTime, telHref } from "@/lib/format";
 import { SUBMISSION_TYPE_LABELS, SUBMISSION_TYPES, oneOf } from "@/lib/constants";
@@ -73,7 +74,7 @@ export default async function SubmissionsAdmin({ searchParams }: { searchParams:
                       <Pill>{s.reference}</Pill>
                     </span>
                     <span className="block truncate font-semibold text-navy" dir="auto">
-                      {s.subject || s.message.slice(0, 90)}
+                      {s.subject || s.message.slice(0, 90) || s.service?.titleEn || s.service?.titleDv}
                     </span>
                     <span className="block text-xs text-navy/55">
                       <span dir="auto">{s.name}</span> · {formatDateTime(s.createdAt, "en")}
@@ -84,9 +85,23 @@ export default async function SubmissionsAdmin({ searchParams }: { searchParams:
 
                 <div className="grid gap-4 border-t border-navy/5 p-4 lg:grid-cols-[1fr_18rem]">
                   <div className="min-w-0">
-                    <p className="whitespace-pre-line break-words rounded-xl bg-canvas p-4 text-sm text-navy" dir="auto">
-                      {s.message}
-                    </p>
+                    {parseAnswers(s.answers).length > 0 && (
+                      <dl className="mb-3 divide-y divide-navy/5 rounded-xl border border-navy/10 text-sm">
+                        {parseAnswers(s.answers).map((a, i) => (
+                          <div key={i} className="grid gap-1 px-4 py-2 sm:grid-cols-[14rem_1fr]">
+                            <dt className="text-navy/55">{a.labelEn || a.labelDv}</dt>
+                            <dd className="whitespace-pre-line break-words font-semibold text-navy" dir="auto">
+                              {s.locale === "dv" ? a.dv : a.en}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    {s.message && (
+                      <p className="whitespace-pre-line break-words rounded-xl bg-canvas p-4 text-sm text-navy" dir="auto">
+                        {s.message}
+                      </p>
+                    )}
                     <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
                       {s.phone && (
                         <div className="flex items-center gap-1.5">
@@ -130,6 +145,10 @@ export default async function SubmissionsAdmin({ searchParams }: { searchParams:
                   </div>
 
                   <div className="grid content-start gap-3">
+                    <Link href={`/admin/print/${s.id}`} target="_blank" className="btn-outline">
+                      <Printer className="size-4" aria-hidden="true" />
+                      Print request
+                    </Link>
                     <ActionForm action={updateSubmission} inline className="grid gap-3" submitLabel="Update">
                       <input type="hidden" name="id" value={s.id} />
                       <Select

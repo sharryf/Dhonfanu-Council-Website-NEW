@@ -13,6 +13,7 @@ import bcrypt from "bcryptjs";
 import { mkdirSync, writeFileSync, statSync } from "fs";
 import path from "path";
 import { seedHeroVideo } from "./seed-hero-video";
+import { seedSampleService } from "./seed-sample-service";
 
 const prisma = new PrismaClient();
 
@@ -333,11 +334,14 @@ async function main() {
     ],
   });
 
+  await seedSampleService(prisma);
+
   // One sample council meeting with recorded votes
   const minutes = writePdf("meeting-1-minutes.pdf", "Council Meeting 1 - Minutes", ["Sample minutes of a council meeting."], 2);
   const councillors = await prisma.member.findMany({ where: { group: "COUNCIL" }, orderBy: [{ order: "asc" }, { id: "asc" }] });
   await prisma.meeting.create({
     data: {
+      term: 5,
       number: 1,
       date: daysFromNow(-4),
       published: true,

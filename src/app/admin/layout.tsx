@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 // The dashboard is always English/LTR; Dhivehi fields switch to RTL individually.
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" dir="ltr" className={`${jakarta.variable} ${thaana.variable}`}>
+    <html lang="en" dir="ltr" className={`${jakarta.variable} ${thaana.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>
   );

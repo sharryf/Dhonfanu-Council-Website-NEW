@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { getContext, getLocale } from "@/lib/site";
 import { pick } from "@/lib/i18n";
 import { formatDate } from "@/lib/format";
-import { NEWS_CATEGORIES, oneOf } from "@/lib/constants";
+import { categoryName, getNewsCategories } from "@/lib/news-categories";
 import { NewsCard } from "@/components/site/cards";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -40,7 +40,8 @@ export default async function NewsArticlePage({ params }: Props) {
   const title = pick(locale, item.titleEn, item.titleDv);
   const excerpt = pick(locale, item.excerptEn, item.excerptDv);
   const content = pick(locale, item.contentEn, item.contentDv);
-  const cat = oneOf(NEWS_CATEGORIES, item.category, "COUNCIL");
+  const cats = await getNewsCategories();
+  const cat = categoryName(cats, item.category, locale);
 
   return (
     <div className="container-page mt-8">
@@ -50,7 +51,7 @@ export default async function NewsArticlePage({ params }: Props) {
           {t.news.backToList}
         </Link>
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <span className="badge-aqua">{t.newsCat[cat]}</span>
+          {cat && <span className="badge-aqua">{cat}</span>}
           <span className="font-sub inline-flex items-center gap-1.5 text-sm text-navy/60">
             <CalendarDays className="size-4 text-teal" aria-hidden="true" />
             {formatDate(item.publishedAt, locale)}
@@ -60,7 +61,7 @@ export default async function NewsArticlePage({ params }: Props) {
           {title}
         </h1>
         {excerpt && (
-          <p className="font-sub mt-4 text-lg text-navy/70" dir="auto">
+          <p className="mt-4 text-lg text-navy/70" dir="auto">
             {excerpt}
           </p>
         )}
@@ -76,7 +77,7 @@ export default async function NewsArticlePage({ params }: Props) {
           <h2 className="section-title mb-6">{t.news.related}</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {related.map((n) => (
-              <NewsCard key={n.id} item={n} locale={locale} t={t} />
+              <NewsCard key={n.id} item={n} locale={locale} t={t} category={categoryName(cats, n.category, locale)} />
             ))}
           </div>
         </section>

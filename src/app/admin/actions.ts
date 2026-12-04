@@ -14,12 +14,13 @@ import {
   ANNOUNCEMENT_CATEGORIES,
   DOCUMENT_CATEGORIES,
   MEMBER_GROUPS,
-  NEWS_CATEGORIES,
   PAGE_KEYS,
   oneOf,
 } from "@/lib/constants";
 import { ICON_NAMES } from "@/components/Icon";
-import { ATTENDANCE, MEETING_TYPES, RESULTS, VOTES, type Attendee, type Vote } from "@/lib/meetings";
+import { parseFields, parseOptions } from "@/lib/form-fields";
+import { ATTENDANCE, MEETING_TYPES, RESULTS, VOTES, meetingName, type Attendee, type Vote } from "@/lib/meetings";
+import { categoryKey, getNewsCategories } from "@/lib/news-categories";
 
 // --- helpers ----------------------------------------------------------------
 
@@ -112,6 +113,7 @@ export async function saveSettings(_prev: FormState, fd: FormData): Promise<Form
     const data = {
       councilNameEn: str(fd, "councilNameEn", 120),
       councilNameDv: str(fd, "councilNameDv", 120),
+      councilTerm: Math.min(99, Math.max(1, int(fd, "councilTerm", 5))),
       taglineEn: str(fd, "taglineEn", 300),
       taglineDv: str(fd, "taglineDv", 300),
       heroTitleEn: str(fd, "heroTitleEn", 160),
@@ -178,8 +180,8 @@ export async function saveAnnouncement(_prev: FormState, fd: FormData): Promise<
       category: oneOf(ANNOUNCEMENT_CATEGORIES, str(fd, "category"), "NOTICE"),
       titleEn,
       titleDv,
-      contentEn: str(fd, "contentEn", 20000),
-      contentDv: str(fd, "contentDv", 20000),
+      contentEn: cleanRichText(String(fd.get("contentEn") ?? "").slice(0, 40000)),
+      contentDv: cleanRichText(String(fd.get("contentDv") ?? "").slice(0, 40000)),
       publishDate,
       deadline,
       published: bool(fd, "published"),
@@ -244,7 +246,7 @@ export async function saveNews(_prev: FormState, fd: FormData): Promise<FormStat
       excerptDv: str(fd, "excerptDv", 500),
       contentEn: cleanRichText(String(fd.get("contentEn") ?? "")),
       contentDv: cleanRichText(String(fd.get("contentDv") ?? "")),
-      category: oneOf(NEWS_CATEGORIES, str(fd, "category"), "COUNCIL"),
+      category: await validCategory(str(fd, "category", 40)),
       published: bool(fd, "published"),
       featured: bool(fd, "featured"),
       publishedAt: parseLocalInput(str(fd, "publishedAt")) ?? existing?.publishedAt ?? new Date(),
@@ -259,6 +261,62 @@ export async function saveNews(_prev: FormState, fd: FormData): Promise<FormStat
   }
   refresh();
   redirect("/admin/news?saved=1");
+}
+
+/** The chosen category if it still exists, otherwise the first one. */
+async function validCategory(key: string): Promise<string> {
+  const cats = await getNewsCategories();
+  return cats.find((c) => c.key === key)?.key ?? cats[0]?.key ?? "COUNCIL";
+}
+
+// --- news categories ----------------------------------------------------------
+
+/** Adds a category, or renames / reorders one. The key stays the same, so articles keep their category. */
+export async function saveNewsCategory(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = idOf(fd);
+  const nameEn = str(fd, "nameEn", 60);
+  const nameDv = str(fd, "nameDv", 60);
+  if (!nameEn) return fail("Enter the English name.");
+  try {
+    const cats = await getNewsCategories();
+    const clash = cats.find((c) => c.id !== id && c.nameEn.toLowerCase() === nameEn.toLowerCase());
+    if (clash) return fail(`There is already a category called "${clash.nameEn}".`);
+    if (id) {
+      if (!cats.some((c) => c.id === id)) return fail("This category no longer exists.");
+      await prisma.newsCategory.update({ where: { id }, data: { nameEn, nameDv, order: int(fd, "order", 0) } });
+    } else {
+      const order = Math.max(0, ...cats.map((c) => c.order)) + 1;
+      await prisma.newsCategory.create({ data: { key: categoryKey(nameEn, cats.map((c) => c.key)), nameEn, nameDv, order } });
+    }
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done(id ? "Category saved." : `Added "${nameEn}".`);
+}
+
+/** Removes a category. Articles in it must be moved to another category first, so none is left without one. */
+export async function deleteNewsCategory(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = idOf(fd);
+  try {
+    const cats = await getNewsCategories();
+    const cat = cats.find((c) => c.id === id);
+    if (!cat) return fail("This category no longer exists.");
+    if (cats.length === 1) return fail("You need at least one category, so the last one cannot be removed.");
+    const used = await prisma.news.count({ where: { category: cat.key } });
+    const moveTo = cats.find((c) => c.key === str(fd, "moveTo", 40) && c.id !== cat.id);
+    if (used > 0 && !moveTo) return fail(`Choose where to move its ${used} article${used === 1 ? "" : "s"} first.`);
+    await prisma.$transaction([
+      ...(moveTo ? [prisma.news.updateMany({ where: { category: cat.key }, data: { category: moveTo.key } })] : []),
+      prisma.newsCategory.delete({ where: { id: cat.id } }),
+    ]);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  redirect("/admin/news/categories?deleted=1");
 }
 
 export async function deleteNews(fd: FormData) {
@@ -468,9 +526,11 @@ export async function saveMeeting(_prev: FormState, fd: FormData): Promise<FormS
   const id = idOf(fd);
   let savedId = 0;
   try {
+    const term = int(fd, "term");
     const number = int(fd, "number");
-    const dateRaw = str(fd, "date", 10);
-    const date = parseLocalInput(dateRaw);
+    const type = oneOf(MEETING_TYPES, str(fd, "type"), "REGULAR");
+    const date = parseLocalInput(str(fd, "date", 10));
+    if (term < 1 || term > 99) return fail("Enter the council term (ދައުރު), e.g. 5.");
     if (number < 1) return fail("Enter the meeting number.");
     if (!date) return fail("Enter the meeting date.");
 
@@ -481,43 +541,46 @@ export async function saveMeeting(_prev: FormState, fd: FormData): Promise<FormS
     const decisions = payload.decisions.filter((d) => d.summary || d.result || d.votes.some(Boolean));
 
     for (const [i, d] of decisions.entries()) {
-      const label = `Decision ${number}/${i + 1}`;
+      const label = `Decision ${i + 1}`;
       if (!d.summary) return fail(`${label} needs a summary.`);
       if (!published) continue;
       if (!d.result) return fail(`${label}: choose a result before publishing.`);
       const missing = payload.attendance.some((a, n) => a.status === "PRESENT" && !d.votes[n]);
-      if (missing && d.result !== "DEFERRED") return fail(`${label}: record a vote for every member present before publishing.`);
+      if (missing) return fail(`${label}: record a vote for every member present before publishing.`);
     }
     if (published && decisions.length === 0) return fail("Add at least one decision before publishing.");
 
-    const year = dateRaw.slice(0, 4);
-    const clash = await prisma.meeting.findFirst({
-      where: {
-        number,
-        date: { gte: parseLocalInput(`${year}-01-01`)!, lte: parseLocalInput(`${year}-12-31`, true)! },
-        ...(id ? { id: { not: id } } : {}),
-      },
-    });
-    if (clash) return fail(`Meeting ${number} of ${year} already exists.`);
+    // Regular and emergency meetings are numbered separately within each term.
+    const clash = await prisma.meeting.findFirst({ where: { term, type, number, ...(id ? { id: { not: id } } : {}) } });
+    if (clash) return fail(`${meetingName({ term, type, number }, "en")} already exists.`);
 
     const existing = id ? await prisma.meeting.findUnique({ where: { id } }) : null;
     if (id && !existing) return fail("This meeting no longer exists.");
 
     const file = await fileChange(fd, "minutes", "document");
-    if (file && file !== "removed" && file.ext !== "pdf") {
-      await removeUpload(file.url);
-      return fail("The minutes must be a PDF file.");
+    const decisionsFile = await fileChange(fd, "decisionsPdf", "document");
+    // Both documents must be PDFs; anything else just uploaded is removed again.
+    const notPdf = [file, decisionsFile].some((f) => f && f !== "removed" && f.ext !== "pdf");
+    if (notPdf) {
+      for (const f of [file, decisionsFile]) if (f && f !== "removed") await removeUpload(f.url);
+      return fail("The minutes and the decisions document must be PDF files.");
     }
 
     const data = {
+      term,
       number,
       date,
-      type: oneOf(MEETING_TYPES, str(fd, "type"), "REGULAR"),
-      title: str(fd, "title", 160),
+      type,
+      // Only kept when "use a custom name" is ticked; otherwise the automatic name is used.
+      title: bool(fd, "customName") ? str(fd, "title", 160) : "",
       published,
       attendance: JSON.stringify(payload.attendance),
       ...(file === "removed" ? { minutesUrl: "", minutesName: "", minutesSize: 0 } : {}),
       ...(file && file !== "removed" ? { minutesUrl: file.url, minutesName: file.name, minutesSize: file.size } : {}),
+      ...(decisionsFile === "removed" ? { decisionsUrl: "", decisionsName: "", decisionsSize: 0 } : {}),
+      ...(decisionsFile && decisionsFile !== "removed"
+        ? { decisionsUrl: decisionsFile.url, decisionsName: decisionsFile.name, decisionsSize: decisionsFile.size }
+        : {}),
     };
     const rows = decisions.map((d, i) => ({ position: i + 1, summary: d.summary, result: d.result, votes: JSON.stringify(d.votes) }));
 
@@ -525,6 +588,7 @@ export async function saveMeeting(_prev: FormState, fd: FormData): Promise<FormS
       await prisma.meeting.update({ where: { id: existing.id }, data: { ...data, decisions: { deleteMany: {}, create: rows } } });
       savedId = existing.id;
       if (file) await removeUpload(existing.minutesUrl);
+      if (decisionsFile) await removeUpload(existing.decisionsUrl);
     } else {
       savedId = (await prisma.meeting.create({ data: { ...data, decisions: { create: rows } } })).id;
     }
@@ -544,6 +608,7 @@ export async function deleteMeeting(fd: FormData) {
     if (item) {
       await prisma.meeting.delete({ where: { id } });
       await removeUpload(item.minutesUrl);
+      await removeUpload(item.decisionsUrl);
     }
   }
   refresh();
@@ -614,7 +679,14 @@ export async function saveService(_prev: FormState, fd: FormData): Promise<FormS
     const linkRaw = str(fd, "linkUrl", 300);
     if (linkRaw && !safeUrl(linkRaw)) return fail('The link must start with "/" (a page on this site) or "https://".');
 
+    const fields = parseFields(String(fd.get("fields") ?? "[]"));
+    for (const [i, f] of fields.entries()) {
+      if (!f.labelEn && !f.labelDv) return fail(`Field ${i + 1} needs a label.`);
+      if (f.type === "SELECT" && parseOptions(f.options).length < 2) return fail(`Field ${i + 1}: enter at least two dropdown choices.`);
+    }
+
     const data = {
+      fields: JSON.stringify(fields),
       titleEn,
       titleDv,
       descriptionEn: str(fd, "descriptionEn", 600),

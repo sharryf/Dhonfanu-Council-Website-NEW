@@ -16,6 +16,15 @@ export default async function SettingsPage() {
           <Bilingual label="Council name" name="councilName" en={s.councilNameEn} dv={s.councilNameDv} />
           <Bilingual label="Short description" name="tagline" en={s.taglineEn} dv={s.taglineDv} multiline rows={2} hint="Appears in the footer." />
           <FileInput label="Logo" name="logo" kind="image" currentUrl={s.logoUrl} fallbackUrl="/images/logo.svg" hint="Square PNG works best. Up to 5 MB." />
+          <div className="max-w-xs">
+            <TextInput
+              label="Current council term (ދައުރު)"
+              name="councilTerm"
+              type="number"
+              defaultValue={s.councilTerm}
+              hint="New meetings start with this term. Change it when a new council takes office."
+            />
+          </div>
         </Section>
 
         <Section title="Home page hero" description="The large banner at the top of the home page.">

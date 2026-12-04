@@ -1,6 +1,8 @@
 import type { Service } from "@prisma/client";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Bilingual, Checkbox, Grid, IconSelect, Section, TextInput } from "@/components/admin/fields";
+import { FieldBuilder } from "@/components/admin/FieldBuilder";
+import { parseFields } from "@/lib/form-fields";
 import { saveService } from "../../actions";
 
 export function ServiceForm({ item }: { item?: Service }) {
@@ -25,6 +27,12 @@ export function ServiceForm({ item }: { item?: Service }) {
           <Checkbox label="Active" name="active" defaultChecked={item?.active ?? true} hint="Shown on the E-Services page." />
           <Checkbox label="Quick-action pill on the home page" name="featured" defaultChecked={item?.featured ?? true} hint="Up to six are shown in the hero." />
         </Grid>
+      </Section>
+      <Section title="Request form fields">
+        <p className="text-sm text-navy/60">
+          Extra questions shown on the contact form when this service is chosen. Not used if the service has its own link above.
+        </p>
+        <FieldBuilder initial={parseFields(item?.fields ?? "[]")} />
       </Section>
     </ActionForm>
   );

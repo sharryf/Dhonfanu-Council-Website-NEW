@@ -3,7 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getContext, getLocale } from "@/lib/site";
 import { getDict } from "@/lib/i18n";
-import { NEWS_CATEGORIES, oneOf } from "@/lib/constants";
+import { categoryName, getNewsCategories } from "@/lib/news-categories";
 import { PageHeader } from "@/components/site/PageHeader";
 import { EmptyState, NewsCard } from "@/components/site/cards";
 
@@ -17,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NewsPage({ searchParams }: { searchParams: Promise<{ category?: string; page?: string }> }) {
   const { locale, t } = await getContext();
   const sp = await searchParams;
-  const category = oneOf(["ALL", ...NEWS_CATEGORIES] as const, sp.category, "ALL");
+  const cats = await getNewsCategories();
+  const category = cats.find((c) => c.key === sp.category)?.key ?? "ALL";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const where = { published: true, ...(category === "ALL" ? {} : { category }) };
 
@@ -27,7 +28,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
     prisma.news.groupBy({ by: ["category"], where: { published: true } }),
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const usedCats = NEWS_CATEGORIES.filter((c) => used.some((u) => u.category === c));
+  const usedCats = cats.filter((c) => used.some((u) => u.category === c.key)).map((c) => c.key);
 
   const href = (cat: string, p = 1) => {
     const params = new URLSearchParams();
@@ -43,7 +44,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <div className="container-page mt-8">
         {usedCats.length > 1 && (
           <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
-            {(["ALL", ...usedCats] as const).map((c) => (
+            {["ALL", ...usedCats].map((c) => (
               <Link
                 key={c}
                 href={href(c)}
@@ -52,7 +53,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
                   c === category ? "bg-teal text-white" : "bg-white text-navy/70 ring-1 ring-navy/10 hover:bg-aqua-soft"
                 }`}
               >
-                {c === "ALL" ? t.common.all : t.newsCat[c]}
+                {c === "ALL" ? t.common.all : categoryName(cats, c, locale)}
               </Link>
             ))}
           </div>
@@ -63,7 +64,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((n) => (
-              <NewsCard key={n.id} item={n} locale={locale} t={t} />
+              <NewsCard key={n.id} item={n} locale={locale} t={t} category={categoryName(cats, n.category, locale)} />
             ))}
           </div>
         )}

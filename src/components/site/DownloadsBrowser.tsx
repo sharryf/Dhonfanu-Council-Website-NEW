@@ -66,7 +66,6 @@ export function DownloadsBrowser({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={labels.searchPlaceholder}
             aria-label={labels.searchPlaceholder}
-            dir="auto"
             className="input py-3 ps-11 pe-10 text-base [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (

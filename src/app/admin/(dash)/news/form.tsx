@@ -1,12 +1,13 @@
 import type { News } from "@prisma/client";
-import { NEWS_CATEGORIES, NEWS_CATEGORY_LABELS } from "@/lib/constants";
+import { getNewsCategories } from "@/lib/news-categories";
 import { toDateInput } from "@/lib/format";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Bilingual, Checkbox, FileInput, Grid, Section, Select, TextInput } from "@/components/admin/fields";
 import { RichText } from "@/components/admin/RichText";
 import { saveNews } from "../../actions";
 
-export function NewsForm({ item }: { item?: News }) {
+export async function NewsForm({ item }: { item?: News }) {
+  const cats = await getNewsCategories();
   return (
     <ActionForm action={saveNews} submitLabel={item ? "Save changes" : "Save article"}>
       {item && <input type="hidden" name="id" value={item.id} />}
@@ -15,8 +16,9 @@ export function NewsForm({ item }: { item?: News }) {
           <Select
             label="Category"
             name="category"
-            defaultValue={item?.category ?? "COUNCIL"}
-            options={NEWS_CATEGORIES.map((c) => ({ value: c, label: NEWS_CATEGORY_LABELS[c] }))}
+            defaultValue={item?.category ?? cats[0]?.key}
+            options={cats.map((c) => ({ value: c.key, label: c.nameEn }))}
+            hint="Edit the list in News → Manage categories."
           />
           <TextInput label="Date" name="publishedAt" type="date" defaultValue={toDateInput(item?.publishedAt ?? new Date())} />
           <TextInput label="Web address (slug)" name="slug" defaultValue={item?.slug} hint="Leave empty to create it from the English title." />

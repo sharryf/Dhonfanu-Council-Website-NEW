@@ -9,16 +9,6 @@ export const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> 
   JOB: "Job vacancy",
 };
 
-export const NEWS_CATEGORIES = ["COUNCIL", "COMMUNITY", "ENVIRONMENT", "DEVELOPMENT", "EVENTS"] as const;
-export type NewsCategory = (typeof NEWS_CATEGORIES)[number];
-export const NEWS_CATEGORY_LABELS: Record<NewsCategory, string> = {
-  COUNCIL: "Council",
-  COMMUNITY: "Community",
-  ENVIRONMENT: "Environment",
-  DEVELOPMENT: "Development",
-  EVENTS: "Events",
-};
-
 export const MEMBER_GROUPS = ["COUNCIL", "WDC", "ADMIN", "PAST", "PAST_WDC"] as const;
 export type MemberGroup = (typeof MEMBER_GROUPS)[number];
 export const MEMBER_GROUP_LABELS: Record<MemberGroup, string> = {

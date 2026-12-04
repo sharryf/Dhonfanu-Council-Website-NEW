@@ -41,7 +41,7 @@ export default async function PublicLayout({ children }: { children: React.React
   const ticker = site.tickerEnabled ? pick(locale, site.tickerEn, site.tickerDv) : "";
 
   return (
-    <html lang={locale} dir={t.dir} className={`${jakarta.variable} ${thaana.variable}`}>
+    <html lang={locale} dir={t.dir} className={`${jakarta.variable} ${thaana.variable}`} suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col font-sans">
         <a
           href="#main"

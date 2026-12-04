@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { toDateInput } from "@/lib/format";
-import { parseAttendance, parseVotes } from "@/lib/meetings";
+import { meetingName, parseAttendance, parseVotes } from "@/lib/meetings";
 import { AdminHeader, Flash } from "@/components/admin/ui";
 import { MeetingForm } from "@/components/admin/MeetingForm";
 import { saveMeeting } from "../../../actions";
@@ -17,19 +17,21 @@ export default async function EditMeeting({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <AdminHeader title={`Edit meeting ${item.number}`} backHref="/admin/decisions" />
+      <AdminHeader title={meetingName(item, "en")} backHref="/admin/decisions" />
       <Flash saved={(await searchParams).saved} />
       <MeetingForm
         key={item.id}
         action={saveMeeting}
         meeting={{
           id: item.id,
+          term: item.term,
           number: item.number,
           date: toDateInput(item.date),
           type: item.type,
           title: item.title,
           published: item.published,
           minutesUrl: item.minutesUrl,
+          decisionsUrl: item.decisionsUrl,
           attendance: parseAttendance(item.attendance),
           decisions: item.decisions.map((d) => ({ summary: d.summary, result: d.result, votes: parseVotes(d.votes) })),
         }}

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { getContext, getLocale } from "@/lib/site";
 import { pick } from "@/lib/i18n";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { cleanRichText, toRichHtml } from "@/lib/sanitize";
 import { PageHeader } from "@/components/site/PageHeader";
 import { AttachmentButtons, CategoryBadge, StatusBadge } from "@/components/site/cards";
 
@@ -29,7 +30,8 @@ export default async function AnnouncementPage({ params }: Props) {
   if (!item) notFound();
   const { locale, t } = await getContext();
   const title = pick(locale, item.titleEn, item.titleDv);
-  const content = pick(locale, item.contentEn, item.contentDv);
+  // Older announcements are plain text; both kinds are cleaned before display.
+  const content = cleanRichText(toRichHtml(pick(locale, item.contentEn, item.contentDv)));
 
   return (
     <>
@@ -45,9 +47,7 @@ export default async function AnnouncementPage({ params }: Props) {
             <StatusBadge deadline={item.deadline} t={t} />
           </div>
           {content ? (
-            <div className="prose-civic whitespace-pre-line" dir="auto">
-              {content}
-            </div>
+            <div className="prose-civic" dir="auto" dangerouslySetInnerHTML={{ __html: content }} />
           ) : (
             <p className="text-sm text-navy/55">{t.common.noResults}</p>
           )}

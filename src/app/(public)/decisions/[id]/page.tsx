@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { CalendarOff, Check, ChevronDown, CircleCheck, CircleX, Clock, Download, X } from "lucide-react";
+import { CalendarOff, Check, ChevronDown, CircleCheck, CircleX, Download, X } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getContext, getLocale } from "@/lib/site";
 import { getDict, pick } from "@/lib/i18n";
 import { formatBytes, formatDate } from "@/lib/format";
-import { countVotes, parseAttendance, parseVotes, RESULTS, VOTES } from "@/lib/meetings";
+import { countVotes, meetingName, parseAttendance, parseVotes, RESULTS, VOTES } from "@/lib/meetings";
 import { PageHeader } from "@/components/site/PageHeader";
 
 type Props = { params: Promise<{ id: string }> };
@@ -21,14 +21,13 @@ const getMeeting = cache(async (raw: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = getDict(await getLocale());
   const m = await getMeeting((await params).id);
-  return { title: m ? m.title || `${t.decisions.meeting} ${m.number}` : t.decisions.title };
+  return { title: m ? meetingName(m, t.dir === "rtl" ? "dv" : "en") : t.decisions.title };
 }
 
 /** Council palette only; the icon and label tell the states apart. */
 const RESULT_STYLE = {
   PASSED: { edge: "border-s-teal", badge: "bg-teal text-white", icon: CircleCheck },
   REJECTED: { edge: "border-s-navy", badge: "bg-navy text-white", icon: CircleX },
-  DEFERRED: { edge: "border-s-aqua", badge: "bg-aqua text-navy", icon: Clock },
 };
 const VOTE_CHIP = { FOR: "bg-teal text-white", AGAINST: "bg-navy text-white" };
 const ATTENDANCE_STYLE = {
@@ -45,7 +44,12 @@ export default async function MeetingPage({ params }: Props) {
 
   const attendance = parseAttendance(meeting.attendance);
   const present = attendance.filter((a) => a.status === "PRESENT").length;
-  const title = meeting.title || `${t.decisions.meeting} ${meeting.number}`;
+  const title = meetingName(meeting, locale);
+  // Downloads under the decisions: the decisions document first, then the minutes.
+  const pdfs = [
+    { url: meeting.decisionsUrl, size: meeting.decisionsSize, label: t.decisions.decisionsPdf },
+    { url: meeting.minutesUrl, size: meeting.minutesSize, label: t.decisions.minutes },
+  ].filter((p) => p.url);
 
   return (
     <>
@@ -58,16 +62,6 @@ export default async function MeetingPage({ params }: Props) {
       />
       <div className="container-page mt-8">
         <div className="mx-auto grid max-w-2xl gap-4">
-          {meeting.minutesUrl && (
-            <a href={meeting.minutesUrl} download className="btn-primary justify-self-start">
-              <Download className="size-4" aria-hidden="true" />
-              {t.decisions.minutes}
-              <bdi dir="ltr" className="text-xs opacity-80">
-                PDF · {formatBytes(meeting.minutesSize)}
-              </bdi>
-            </a>
-          )}
-
           <section className="card p-5">
             <h2 className="font-bold text-navy">
               {t.decisions.attendance}{" "}
@@ -99,10 +93,7 @@ export default async function MeetingPage({ params }: Props) {
               <article key={d.id} className={`card border-s-4 p-5 ${style?.edge ?? "border-s-navy/15"}`}>
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold text-navy/55">
-                    {t.decisions.decision}{" "}
-                    <bdi dir="ltr">
-                      {meeting.number}/{d.position}
-                    </bdi>
+                    {t.decisions.decision} <bdi dir="ltr">{d.position}</bdi>
                   </h2>
                   {result && style && (
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${style.badge}`}>
@@ -111,7 +102,7 @@ export default async function MeetingPage({ params }: Props) {
                     </span>
                   )}
                 </div>
-                <p dir="rtl" lang="dv" className="mt-3 whitespace-pre-line text-lg leading-loose text-navy">
+                <p dir="rtl" lang="dv" className="font-read mt-3 whitespace-pre-line text-lg leading-loose text-navy">
                   {d.summary}
                 </p>
                 {votes.some(Boolean) && (
@@ -150,6 +141,25 @@ export default async function MeetingPage({ params }: Props) {
               </article>
             );
           })}
+
+          {pdfs.length > 0 && (
+            <section className="card p-5">
+              <h2 className="font-bold text-navy">{t.decisions.documents}</h2>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {pdfs.map((p) => (
+                  <a key={p.label} href={p.url} download className="btn-primary justify-between">
+                    <span className="inline-flex items-center gap-2">
+                      <Download className="size-4" aria-hidden="true" />
+                      {p.label}
+                    </span>
+                    <bdi dir="ltr" className="text-xs opacity-80">
+                      PDF · {formatBytes(p.size)}
+                    </bdi>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </>

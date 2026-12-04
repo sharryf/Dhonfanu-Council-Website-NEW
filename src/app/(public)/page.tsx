@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getContext, getPageContent } from "@/lib/site";
 import { pick } from "@/lib/i18n";
 import { formatBytes, formatDate, telHref } from "@/lib/format";
+import { categoryName, getNewsCategories } from "@/lib/news-categories";
+import { meetingName } from "@/lib/meetings";
 import { Icon } from "@/components/Icon";
 import { HeroVideo } from "@/components/site/HeroVideo";
 import { SearchForm } from "@/components/site/SearchForm";
@@ -12,7 +14,7 @@ import { AnnouncementItem, EmptyState, NewsCard, SectionHeading } from "@/compon
 export default async function HomePage() {
   const { locale, t, site } = await getContext();
 
-  const [services, stats, announcements, news, documents, intro, hanifaru, meetings] = await Promise.all([
+  const [services, stats, announcements, news, documents, intro, hanifaru, meetings, newsCats] = await Promise.all([
     prisma.service.findMany({ where: { active: true, featured: true }, orderBy: [{ order: "asc" }, { id: "asc" }], take: 6 }),
     prisma.islandStat.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }], take: 4 }),
     prisma.announcement.findMany({ where: { published: true }, orderBy: [{ publishDate: "desc" }, { id: "desc" }], take: 5 }),
@@ -26,6 +28,7 @@ export default async function HomePage() {
       take: 3,
       include: { _count: { select: { decisions: true } } },
     }),
+    getNewsCategories(),
   ]);
 
   const heroTitle = pick(locale, site.heroTitleEn, site.heroTitleDv) || pick(locale, site.councilNameEn, site.councilNameDv);
@@ -188,7 +191,7 @@ export default async function HomePage() {
                   <li key={m.id}>
                     <Link href={`/decisions/${m.id}`} className="group block py-2.5">
                       <span className="block text-sm font-semibold text-navy group-hover:text-teal">
-                        <bdi>{m.title || `${t.decisions.meeting} ${m.number}`}</bdi>
+                        <bdi>{meetingName(m, locale)}</bdi>
                       </span>
                       <span className="block text-[11px] text-navy/50">
                         {formatDate(m.date, locale)} · {t.decisions.count}: <bdi dir="ltr">{m._count.decisions}</bdi>
@@ -238,10 +241,10 @@ export default async function HomePage() {
         <section className="container-page mt-16">
           <SectionHeading title={t.home.latestNews} hint={t.home.newsHint} href="/news" linkLabel={t.common.viewAll} />
           <div className="grid gap-5 lg:grid-cols-2">
-            <NewsCard item={leadNews} locale={locale} t={t} large />
+            <NewsCard item={leadNews} locale={locale} t={t} category={categoryName(newsCats, leadNews.category, locale)} large />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               {otherNews.map((n) => (
-                <NewsCard key={n.id} item={n} locale={locale} t={t} />
+                <NewsCard key={n.id} item={n} locale={locale} t={t} category={categoryName(newsCats, n.category, locale)} />
               ))}
             </div>
           </div>

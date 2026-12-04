@@ -16,6 +16,7 @@ export function ActionForm({
   submitLabel = "Save changes",
   className = "grid gap-6",
   inline = false,
+  resetOnSave = false,
 }: {
   action: Action;
   children: React.ReactNode;
@@ -23,6 +24,8 @@ export function ActionForm({
   className?: string;
   /** Compact row layout: the button sits beside the fields instead of in a footer bar. */
   inline?: boolean;
+  /** Empty the form after a successful save (for "add" forms). */
+  resetOnSave?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
@@ -30,10 +33,11 @@ export function ActionForm({
   useEffect(() => {
     // After a successful save, clear chosen files so they are not uploaded twice.
     if (state?.ok) {
+      if (resetOnSave) ref.current?.reset();
       ref.current?.querySelectorAll<HTMLInputElement>('input[type="file"], input[type="password"]').forEach((i) => (i.value = ""));
       ref.current?.querySelectorAll<HTMLInputElement>('input[data-reset-on-save]').forEach((i) => (i.checked = false));
     }
-  }, [state]);
+  }, [state, resetOnSave]);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

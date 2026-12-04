@@ -86,7 +86,6 @@ export function AnnouncementFilters({
           placeholder={placeholder}
           aria-label={placeholder}
           maxLength={80}
-          dir="auto"
           className="input ps-9 pe-9 [&::-webkit-search-cancel-button]:hidden"
         />
         {value && (
