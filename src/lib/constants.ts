@@ -19,35 +19,55 @@ export const MEMBER_GROUP_LABELS: Record<MemberGroup, string> = {
   ADMIN: "Secretariat / Administration",
 };
 
-export const DOCUMENT_CATEGORIES = ["FORM", "REGULATION", "BUDGET", "PLAN", "REPORT", "OTHER"] as const;
+export const DOCUMENT_CATEGORIES = ["FORM", "REGULATION", "POLICY", "BUDGET", "PLAN", "REPORT", "OTHER"] as const;
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+/** How many pinned documents the "Popular forms" strip on Downloads shows. */
+export const MAX_PINNED_DOCUMENTS = 3;
 export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
   FORM: "Forms",
   REGULATION: "Regulations",
-  BUDGET: "Budgets",
-  PLAN: "Development plans",
-  REPORT: "Annual reports",
-  OTHER: "Other",
+  POLICY: "Policies",
+  BUDGET: "Budget",
+  PLAN: "Plans",
+  REPORT: "Reports",
+  OTHER: "Others",
 };
 
-export const SUBMISSION_TYPES = ["INQUIRY", "COMPLAINT", "SERVICE", "FEEDBACK"] as const;
+/** Contact form messages. Service requests have their own table and pages (ServiceRequest). */
+export const SUBMISSION_TYPES = ["INQUIRY", "COMPLAINT", "FEEDBACK"] as const;
 export type SubmissionType = (typeof SUBMISSION_TYPES)[number];
 export const SUBMISSION_TYPE_LABELS: Record<SubmissionType, string> = {
   INQUIRY: "Inquiry",
   COMPLAINT: "Complaint",
-  SERVICE: "Service request",
   FEEDBACK: "Feedback",
 };
 
-/** Editable text blocks (PageContent rows). */
+/** Where a service request is, in order. REJECTED is the other way a request can end. */
+export const REQUEST_STATUSES = ["NEW", "IN_PROGRESS", "COMPLETED", "REJECTED"] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
+  NEW: "New",
+  IN_PROGRESS: "In progress",
+  COMPLETED: "Completed",
+  REJECTED: "Rejected",
+};
+
+/**
+ * Editable text blocks (PageContent rows). A block has a single image, a slideshow of photos (PagePhoto rows), or neither.
+ */
 export const PAGE_KEYS = [
-  { key: "about.intro", label: "About Dhonfanu — introduction", hasImage: true },
-  { key: "about.history", label: "About Dhonfanu — history & community", hasImage: true },
-  { key: "about.hanifaru", label: "About Dhonfanu — Hanifaru Bay & Biosphere Reserve", hasImage: true },
-  { key: "council.mission", label: "The Council — mission", hasImage: false },
-  { key: "council.vision", label: "The Council — vision", hasImage: false },
-  { key: "services.intro", label: "E-Services — introduction", hasImage: false },
+  { key: "about.intro", label: "About Dhonfanu — introduction", hasImage: false, hasPhotos: true },
+  { key: "about.history", label: "About Dhonfanu — history & community", hasImage: false, hasPhotos: true },
+  { key: "about.hanifaru", label: "About Dhonfanu — Hanifaru Bay & Biosphere Reserve", hasImage: true, hasPhotos: false },
+  { key: "council.mission", label: "The Council — mission", hasImage: false, hasPhotos: false },
+  { key: "council.vision", label: "The Council — vision", hasImage: false, hasPhotos: false },
+  { key: "services.intro", label: "E-Services — introduction", hasImage: false, hasPhotos: false },
 ] as const;
+
+/** Blocks that show a photo slideshow. */
+export const PHOTO_KEYS: readonly string[] = PAGE_KEYS.filter((p) => p.hasPhotos).map((p) => p.key);
+/** Most photos one slideshow can hold. */
+export const MAX_PAGE_PHOTOS = 12;
 
 export function oneOf<T extends string>(list: readonly T[], value: unknown, fallback: T): T {
   return list.includes(value as T) ? (value as T) : fallback;

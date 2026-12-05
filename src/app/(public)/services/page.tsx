@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, Clock, Search, Wallet } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getContext, getLocale, getPageContent } from "@/lib/site";
 import { getDict, pick } from "@/lib/i18n";
@@ -42,39 +42,62 @@ export default async function ServicesPage() {
         ) : (
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((s) => {
-              const external = /^https?:\/\//.test(s.linkUrl);
-              const href = s.linkUrl || `/contact?type=SERVICE&service=${s.id}`;
+              const fee = pick(locale, s.feeEn, s.feeDv);
+              const duration = pick(locale, s.durationEn, s.durationDv);
+              const closed = !s.linkUrl && !s.accepting;
               return (
-                <li
-                  key={s.id}
-                  id={`service-${s.id}`}
-                  className="card flex scroll-mt-32 flex-col p-6 transition-shadow hover:shadow-lift target:ring-2 target:ring-teal"
-                >
-                  <span className="mb-4 flex size-12 items-center justify-center rounded-xl bg-teal text-white">
-                    <Icon name={s.icon} className="size-6" />
-                  </span>
-                  <h2 className="text-lg font-bold text-navy" dir="auto">
-                    {pick(locale, s.titleEn, s.titleDv)}
-                  </h2>
-                  <p className="mt-1.5 flex-1 text-sm text-navy/65" dir="auto">
-                    {pick(locale, s.descriptionEn, s.descriptionDv)}
-                  </p>
-                  {external ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer" className="btn-outline mt-5 self-start">
-                      {t.services.open}
-                      <ExternalLink className="size-4" aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <Link href={href} className="btn-outline mt-5 self-start">
-                      {s.linkUrl ? t.services.open : t.services.apply}
+                <li key={s.id} id={`service-${s.id}`} className="scroll-mt-32">
+                  <Link
+                    href={`/services/${s.id}`}
+                    className={`card group flex h-full flex-col border border-transparent p-6 transition hover:-translate-y-0.5 hover:border-teal hover:shadow-lift motion-reduce:hover:translate-y-0 ${closed ? "opacity-80" : ""}`}
+                  >
+                    <span className="mb-4 flex items-start justify-between gap-3">
+                      <span className={`flex size-12 items-center justify-center rounded-xl text-white ${closed ? "bg-navy" : "bg-teal"}`}>
+                        <Icon name={s.icon} className="size-6" />
+                      </span>
+                      {closed && <span className="badge-muted">{t.services.notAccepting}</span>}
+                    </span>
+                    <h2 className="text-lg font-bold text-navy" dir="auto">
+                      {pick(locale, s.titleEn, s.titleDv)}
+                    </h2>
+                    <p className="mt-1.5 flex-1 text-sm text-navy/65" dir="auto">
+                      {pick(locale, s.descriptionEn, s.descriptionDv)}
+                    </p>
+                    {(fee || duration) && (
+                      <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-navy/60">
+                        {duration && (
+                          <span className="flex items-center gap-1.5" dir="auto">
+                            <Clock className="size-3.5 text-teal" aria-hidden="true" />
+                            {duration}
+                          </span>
+                        )}
+                        {fee && (
+                          <span className="flex items-center gap-1.5" dir="auto">
+                            <Wallet className="size-3.5 text-teal" aria-hidden="true" />
+                            {fee}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                    <span className="btn-outline mt-5 self-start group-hover:border-teal group-hover:text-teal">
+                      {closed || s.linkUrl ? t.services.view : t.services.apply}
                       <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
-                    </Link>
-                  )}
+                    </span>
+                  </Link>
                 </li>
               );
             })}
           </ul>
         )}
+
+        <div className="card -mt-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:px-6">
+          <Search className="hidden size-5 shrink-0 text-teal sm:block" aria-hidden="true" />
+          <p className="flex-1 text-sm text-navy">{t.services.trackPrompt}</p>
+          <Link href="/services/track" className="btn-outline">
+            {t.services.trackLink}
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
+          </Link>
+        </div>
 
         <section className="navy-pattern rounded-2xl p-6 text-white sm:p-10" aria-labelledby="how-heading">
           <h2 id="how-heading" className="text-2xl font-bold">

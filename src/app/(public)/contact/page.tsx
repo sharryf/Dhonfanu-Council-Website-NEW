@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
-import { prisma } from "@/lib/db";
 import { getContext, getLocale } from "@/lib/site";
 import { getDict, pick } from "@/lib/i18n";
 import { telHref } from "@/lib/format";
 import { SUBMISSION_TYPES, oneOf } from "@/lib/constants";
-import { parseFields, parseOptions } from "@/lib/form-fields";
 import { SocialIcon } from "@/components/Icon";
 import { PageHeader } from "@/components/site/PageHeader";
 import { MapEmbed } from "@/components/site/MapEmbed";
@@ -19,10 +18,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ type?: string; service?: string }> }) {
   const { locale, t, site } = await getContext();
   const sp = await searchParams;
-  const services = await prisma.service.findMany({ where: { active: true }, orderBy: [{ order: "asc" }, { id: "asc" }] });
-
-  const serviceId = services.some((s) => String(s.id) === sp.service) ? String(sp.service) : "";
-  const defaultType = oneOf(SUBMISSION_TYPES, sp.type, serviceId ? "SERVICE" : "INQUIRY");
+  // Old links from service cards (/contact?type=SERVICE&service=3) now go to the service's own page.
+  if (sp.service && /^\d+$/.test(sp.service)) redirect(`/services/${sp.service}`);
+  if (sp.type === "SERVICE") redirect("/services");
+  const defaultType = oneOf(SUBMISSION_TYPES, sp.type, "INQUIRY");
 
   const address = pick(locale, site.addressEn, site.addressDv);
   const hours = pick(locale, site.officeHoursEn, site.officeHoursDv);
@@ -42,20 +41,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
       <div className="container-page mt-8 grid gap-6 lg:grid-cols-[1fr_22rem]">
         <ContactForm
           t={t.contact}
-          services={services.map((s) => ({
-            id: s.id,
-            title: pick(locale, s.titleEn, s.titleDv),
-            fields: parseFields(s.fields).map((f) => ({
-              id: f.id,
-              type: f.type,
-              required: f.required,
-              label: pick(locale, f.labelEn, f.labelDv),
-              help: pick(locale, f.helpEn, f.helpDv),
-              options: parseOptions(f.options).map((o) => pick(locale, o.en, o.dv)),
-            })),
-          }))}
           defaultType={defaultType}
-          defaultServiceId={serviceId}
         />
 
         <aside className="grid content-start gap-6">

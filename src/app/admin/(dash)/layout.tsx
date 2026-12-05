@@ -6,7 +6,11 @@ import { logout } from "../actions";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireAdmin();
-  const [site, inboxCount] = await Promise.all([getSite(), prisma.submission.count({ where: { status: "NEW" } })]);
+  const [site, inboxCount, requestCount] = await Promise.all([
+    getSite(),
+    prisma.submission.count({ where: { status: "NEW" } }),
+    prisma.serviceRequest.count({ where: { status: "NEW" } }),
+  ]);
 
   return (
     <div className="min-h-dvh">
@@ -15,6 +19,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         logoUrl={site.logoUrl || "/images/logo.svg"}
         username={session.username}
         inboxCount={inboxCount}
+        requestCount={requestCount}
         logoutAction={logout}
       />
       <main className="lg:pl-64">

@@ -14,7 +14,10 @@ import {
   ANNOUNCEMENT_CATEGORIES,
   DOCUMENT_CATEGORIES,
   MEMBER_GROUPS,
+  MAX_PAGE_PHOTOS,
   PAGE_KEYS,
+  PHOTO_KEYS,
+  REQUEST_STATUSES,
   oneOf,
 } from "@/lib/constants";
 import { ICON_NAMES } from "@/components/Icon";
@@ -637,8 +640,10 @@ export async function saveDocument(_prev: FormState, fd: FormData): Promise<Form
       titleDv,
       descriptionEn: str(fd, "descriptionEn", 500),
       descriptionDv: str(fd, "descriptionDv", 500),
+      keywords: str(fd, "keywords", 300),
       year: yearRaw >= 1900 && yearRaw <= 2200 ? yearRaw : null,
       published: bool(fd, "published"),
+      pinned: bool(fd, "pinned"),
       publishedAt: parseLocalInput(str(fd, "publishedAt")) ?? existing?.publishedAt ?? new Date(),
       ...(file ? { fileUrl: file.url, fileName: file.name, fileType: file.ext, fileSize: file.size } : {}),
     };
@@ -651,6 +656,16 @@ export async function saveDocument(_prev: FormState, fd: FormData): Promise<Form
   }
   refresh();
   redirect("/admin/documents?saved=1");
+}
+
+/** Pin button on the admin documents list. */
+export async function togglePinDocument(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  const item = id ? await prisma.document.findUnique({ where: { id } }) : null;
+  if (!item) return;
+  await prisma.document.update({ where: { id: item.id }, data: { pinned: !item.pinned } });
+  refresh();
 }
 
 export async function deleteDocument(fd: FormData) {
@@ -677,7 +692,11 @@ export async function saveService(_prev: FormState, fd: FormData): Promise<FormS
     const titleDv = str(fd, "titleDv", 160);
     if (!titleEn && !titleDv) return fail("Enter a title in at least one language.");
     const linkRaw = str(fd, "linkUrl", 300);
-    if (linkRaw && !safeUrl(linkRaw)) return fail('The link must start with "/" (a page on this site) or "https://".');
+    if (linkRaw && !safeUrl(linkRaw)) return fail('The link must start with "https://" (or "/" for a page on this site).');
+    const documentIds = fd
+      .getAll("documentIds")
+      .map((v) => Number.parseInt(String(v), 10))
+      .filter((n) => Number.isInteger(n) && n > 0);
 
     const fields = parseFields(String(fd.get("fields") ?? "[]"));
     for (const [i, f] of fields.entries()) {
@@ -693,8 +712,17 @@ export async function saveService(_prev: FormState, fd: FormData): Promise<FormS
       descriptionDv: str(fd, "descriptionDv", 600),
       icon: icon(fd),
       linkUrl: linkRaw,
+      feeEn: str(fd, "feeEn", 80),
+      feeDv: str(fd, "feeDv", 80),
+      durationEn: str(fd, "durationEn", 80),
+      durationDv: str(fd, "durationDv", 80),
+      requirementsEn: str(fd, "requirementsEn", 2000),
+      requirementsDv: str(fd, "requirementsDv", 2000),
+      documentIds: documentIds.join(","),
       featured: bool(fd, "featured"),
       active: bool(fd, "active"),
+      accepting: bool(fd, "accepting"),
+      askNationalId: bool(fd, "askNationalId"),
       order: int(fd, "order", 0),
     };
     if (id) await prisma.service.update({ where: { id }, data });
@@ -741,6 +769,76 @@ export async function savePageContent(_prev: FormState, fd: FormData): Promise<F
   return done();
 }
 
+// Slideshow photos of a text block. Order is kept as 0, 1, 2… so "move up / down" is a simple swap.
+
+const photoOrder = [{ order: "asc" as const }, { id: "asc" as const }];
+
+export async function addPagePhotos(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const key = str(fd, "key", 60);
+  if (!PHOTO_KEYS.includes(key)) return fail("Unknown content block.");
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return fail("Choose one or more photos first.");
+
+  const existing = await prisma.pagePhoto.findMany({ where: { pageKey: key }, orderBy: photoOrder });
+  if (existing.length + files.length > MAX_PAGE_PHOTOS) {
+    return fail(`A slideshow holds up to ${MAX_PAGE_PHOTOS} photos. There is room for ${MAX_PAGE_PHOTOS - existing.length} more.`);
+  }
+
+  // Check every file before keeping any, so one bad file doesn't leave half an upload behind.
+  const saved: SavedUpload[] = [];
+  try {
+    for (const file of files) {
+      const upload = await saveUpload(file, "image");
+      if (upload) saved.push(upload);
+    }
+    const start = existing.length ? Math.max(...existing.map((p) => p.order)) + 1 : 0;
+    await prisma.pagePhoto.createMany({ data: saved.map((u, i) => ({ pageKey: key, url: u.url, order: start + i })) });
+  } catch (err) {
+    await Promise.all(saved.map((u) => removeUpload(u.url)));
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done(saved.length === 1 ? "Photo added." : `${saved.length} photos added.`);
+}
+
+export async function savePagePhoto(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = idOf(fd);
+  if (!id) return fail("Unknown photo.");
+  try {
+    await prisma.pagePhoto.update({ where: { id }, data: { captionEn: str(fd, "captionEn", 160), captionDv: str(fd, "captionDv", 160) } });
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done();
+}
+
+export async function movePagePhoto(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  const photo = id ? await prisma.pagePhoto.findUnique({ where: { id } }) : null;
+  if (!photo) return;
+  const list = await prisma.pagePhoto.findMany({ where: { pageKey: photo.pageKey }, orderBy: photoOrder });
+  const from = list.findIndex((p) => p.id === photo.id);
+  const to = from + (fd.get("direction") === "up" ? -1 : 1);
+  if (to < 0 || to >= list.length) return;
+  [list[from], list[to]] = [list[to], list[from]];
+  await prisma.$transaction(list.map((p, order) => prisma.pagePhoto.update({ where: { id: p.id }, data: { order } })));
+  refresh();
+}
+
+export async function deletePagePhoto(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  const photo = id ? await prisma.pagePhoto.findUnique({ where: { id } }) : null;
+  if (!photo) return;
+  await prisma.pagePhoto.delete({ where: { id: photo.id } });
+  await removeUpload(photo.url);
+  refresh();
+}
+
 export async function saveStat(_prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   const id = idOf(fd);
@@ -749,7 +847,7 @@ export async function saveStat(_prev: FormState, fd: FormData): Promise<FormStat
     const labelDv = str(fd, "labelDv", 80);
     const value = str(fd, "value", 30);
     if ((!labelEn && !labelDv) || !value) return fail("A label and a value are required.");
-    const data = { labelEn, labelDv, value, unitEn: str(fd, "unitEn", 20), unitDv: str(fd, "unitDv", 20), icon: icon(fd), order: int(fd, "order", 0) };
+    const data = { labelEn, labelDv, value, unitEn: str(fd, "unitEn", 20), unitDv: str(fd, "unitDv", 20), icon: icon(fd), kind: fd.get("kind") === "DISTANCE" ? "DISTANCE" : "NUMBER", order: int(fd, "order", 0) };
     if (id) await prisma.islandStat.update({ where: { id }, data });
     else await prisma.islandStat.create({ data });
   } catch (err) {
@@ -773,7 +871,10 @@ export async function saveFacility(_prev: FormState, fd: FormData): Promise<Form
     const nameEn = str(fd, "nameEn", 120);
     const nameDv = str(fd, "nameDv", 120);
     if (!nameEn && !nameDv) return fail("Enter a name in at least one language.");
+    const existing = id ? await prisma.facility.findUnique({ where: { id } }) : null;
+    const photo = await fileChange(fd, "photo", "image");
     const data = {
+      ...(photo ? { photoUrl: photo === "removed" ? "" : photo.url } : {}),
       nameEn,
       nameDv,
       descriptionEn: str(fd, "descriptionEn", 300),
@@ -784,6 +885,7 @@ export async function saveFacility(_prev: FormState, fd: FormData): Promise<Form
     };
     if (id) await prisma.facility.update({ where: { id }, data });
     else await prisma.facility.create({ data });
+    if (photo) await removeUpload(existing?.photoUrl);
   } catch (err) {
     return fail(errorMessage(err));
   }
@@ -794,7 +896,46 @@ export async function saveFacility(_prev: FormState, fd: FormData): Promise<Form
 export async function deleteFacility(fd: FormData) {
   await requireAdmin();
   const id = idOf(fd);
+  const existing = id ? await prisma.facility.findUnique({ where: { id } }) : null;
   if (id) await prisma.facility.deleteMany({ where: { id } });
+  await removeUpload(existing?.photoUrl);
+  refresh();
+}
+
+// --- service requests --------------------------------------------------------
+
+export async function updateServiceRequest(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = idOf(fd);
+  if (!id) return fail("Unknown request.");
+  try {
+    const existing = await prisma.serviceRequest.findUnique({ where: { id } });
+    if (!existing) return fail("This request no longer exists.");
+    const status = oneOf(REQUEST_STATUSES, str(fd, "status"), "NEW");
+    const closed = status === "COMPLETED" || status === "REJECTED";
+    const now = new Date();
+    await prisma.serviceRequest.update({
+      where: { id },
+      data: {
+        status,
+        publicNote: str(fd, "publicNote", 1000),
+        adminNote: str(fd, "adminNote", 2000),
+        // The dates on the applicant's tracking page: when work started, and when it ended.
+        startedAt: status === "NEW" ? null : (existing.startedAt ?? (status === "IN_PROGRESS" ? now : null)),
+        closedAt: closed ? (existing.status === status ? existing.closedAt : now) : null,
+      },
+    });
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done("Updated.");
+}
+
+export async function deleteServiceRequest(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  if (id) await prisma.serviceRequest.deleteMany({ where: { id } });
   refresh();
 }
 

@@ -41,7 +41,7 @@ export default async function SubmissionsAdmin({ searchParams }: { searchParams:
 
   return (
     <>
-      <AdminHeader title="Citizen inbox" description="Messages, complaints and service requests sent from the public Contact form." />
+      <AdminHeader title="Citizen inbox" description="Inquiries, complaints and feedback sent from the Contact page. Service requests have their own section." />
 
       <div className="mb-5 flex gap-2">
         {tabs.map((t) => (

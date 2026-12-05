@@ -14,7 +14,7 @@ import { AnnouncementItem, EmptyState, NewsCard, SectionHeading } from "@/compon
 export default async function HomePage() {
   const { locale, t, site } = await getContext();
 
-  const [services, stats, announcements, news, documents, intro, hanifaru, meetings, newsCats] = await Promise.all([
+  const [services, stats, announcements, news, documents, intro, hanifaru, meetings, newsCats, introPhoto] = await Promise.all([
     prisma.service.findMany({ where: { active: true, featured: true }, orderBy: [{ order: "asc" }, { id: "asc" }], take: 6 }),
     prisma.islandStat.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }], take: 4 }),
     prisma.announcement.findMany({ where: { published: true }, orderBy: [{ publishDate: "desc" }, { id: "desc" }], take: 5 }),
@@ -29,6 +29,7 @@ export default async function HomePage() {
       include: { _count: { select: { decisions: true } } },
     }),
     getNewsCategories(),
+    prisma.pagePhoto.findFirst({ where: { pageKey: "about.intro" }, orderBy: [{ order: "asc" }, { id: "asc" }] }),
   ]);
 
   const heroTitle = pick(locale, site.heroTitleEn, site.heroTitleDv) || pick(locale, site.councilNameEn, site.councilNameDv);
@@ -77,7 +78,7 @@ export default async function HomePage() {
                 {services.map((s) => (
                   <li key={s.id}>
                     <Link
-                      href={`/services#service-${s.id}`}
+                      href={`/services/${s.id}`}
                       className="flex h-full w-full items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-2.5 text-sm sm:inline-flex sm:w-auto sm:rounded-full sm:px-4 sm:py-2 font-semibold text-white ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-teal hover:ring-teal"
                     >
                       <Icon name={s.icon} className="size-4 text-aqua" />
@@ -257,7 +258,7 @@ export default async function HomePage() {
           <div className="card grid overflow-hidden lg:grid-cols-2">
             <div className="relative min-h-64">
               <img
-                src={intro?.imageUrl || "/images/aerial.svg"}
+                src={introPhoto?.url || intro?.imageUrl || "/images/aerial.svg"}
                 alt=""
                 loading="lazy"
                 className="absolute inset-0 size-full object-cover"

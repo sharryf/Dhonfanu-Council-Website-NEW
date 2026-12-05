@@ -24,7 +24,7 @@ export function FieldBuilder({ initial }: { initial: FieldDef[] }) {
   return (
     <div className="grid gap-3">
       <input type="hidden" name="fields" value={JSON.stringify(fields)} />
-      {fields.length === 0 && <p className="text-sm text-navy/55">No extra fields. Visitors fill in only the standard contact form.</p>}
+      {fields.length === 0 && <p className="text-sm text-navy/55">No extra questions. Applicants fill in only their details and an optional note.</p>}
 
       {fields.map((f, i) => (
         <fieldset key={f.id} className="grid gap-3 rounded-xl border border-navy/10 p-4">

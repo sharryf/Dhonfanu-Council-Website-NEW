@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Inbox, Megaphone, Newspaper, Plus, Users, Zap } from "lucide-react";
+import { ClipboardList, FileText, Inbox, Megaphone, Newspaper, Plus, Zap } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { SUBMISSION_TYPE_LABELS, SUBMISSION_TYPES, oneOf } from "@/lib/constants";
@@ -9,24 +9,32 @@ export const metadata = { title: "Dashboard" };
 
 export default async function AdminDashboard() {
   const now = new Date();
-  const [newSubmissions, announcements, openDeadlines, news, drafts, documents, members, services, recent] = await Promise.all([
+  const [newRequests, openRequests, newSubmissions, announcements, openDeadlines, news, drafts, documents, services, recent] = await Promise.all([
+    prisma.serviceRequest.count({ where: { status: "NEW" } }),
+    prisma.serviceRequest.count({ where: { status: "IN_PROGRESS" } }),
     prisma.submission.count({ where: { status: "NEW" } }),
     prisma.announcement.count(),
     prisma.announcement.count({ where: { published: true, deadline: { gte: now } } }),
     prisma.news.count({ where: { published: true } }),
     prisma.news.count({ where: { published: false } }),
     prisma.document.count(),
-    prisma.member.count(),
     prisma.service.count({ where: { active: true } }),
     prisma.submission.findMany({ orderBy: { createdAt: "desc" }, take: 6 }),
   ]);
 
   const cards = [
+    {
+      href: "/admin/requests",
+      icon: ClipboardList,
+      label: "New service requests",
+      value: newRequests,
+      note: `${openRequests} in progress`,
+      highlight: newRequests > 0,
+    },
     { href: "/admin/submissions", icon: Inbox, label: "Unresolved messages", value: newSubmissions, note: "from citizens", highlight: newSubmissions > 0 },
     { href: "/admin/announcements", icon: Megaphone, label: "Announcements", value: announcements, note: `${openDeadlines} open for submission` },
     { href: "/admin/news", icon: Newspaper, label: "Published news", value: news, note: `${drafts} draft${drafts === 1 ? "" : "s"}` },
     { href: "/admin/documents", icon: FileText, label: "Downloads", value: documents, note: "forms & publications" },
-    { href: "/admin/members", icon: Users, label: "People listed", value: members, note: "council, WDC & staff" },
     { href: "/admin/services", icon: Zap, label: "Active e-services", value: services, note: "shown on the site" },
   ];
 

@@ -14,6 +14,7 @@ import { mkdirSync, writeFileSync, statSync } from "fs";
 import path from "path";
 import { seedHeroVideo } from "./seed-hero-video";
 import { seedSampleService } from "./seed-sample-service";
+import { applyServiceDetails } from "./service-details";
 
 const prisma = new PrismaClient();
 
@@ -105,6 +106,7 @@ async function main() {
     return;
   }
 
+  await prisma.serviceRequest.deleteMany();
   await prisma.submission.deleteMany();
   await prisma.announcement.deleteMany();
   await prisma.news.deleteMany();
@@ -230,9 +232,9 @@ async function main() {
       { order: 1, icon: "Users", value: "512", labelEn: "Registered population", labelDv: "ރަޖިސްޓަރީ އާބާދީ", unitEn: "", unitDv: "" },
       { order: 2, icon: "House", value: "96", labelEn: "Households", labelDv: "ގޭބިސީ", unitEn: "", unitDv: "" },
       { order: 3, icon: "Ruler", value: "13.2", labelEn: "Land area", labelDv: "ބިމުގެ ބޮޑުމިން", unitEn: "ha", unitDv: "ހެކްޓަރު" },
-      { order: 4, icon: "Fish", value: "≈ 1.5", labelEn: "Distance to Hanifaru Bay", labelDv: "ހަނިފަރާ ހުރި ދުރުމިން", unitEn: "km", unitDv: "ކިލޯމީޓަރު" },
-      { order: 5, icon: "Plane", value: "≈ 6", labelEn: "To Dharavandhoo Airport", labelDv: "ދަރަވަންދޫ އެއަރޕޯޓާ ހުރި ދުރުމިން", unitEn: "km", unitDv: "ކިލޯމީޓަރު" },
-      { order: 6, icon: "Navigation", value: "≈ 120", labelEn: "Distance from Malé", labelDv: "މާލެއާ ހުރި ދުރުމިން", unitEn: "km", unitDv: "ކިލޯމީޓަރު" },
+      { order: 4, kind: "DISTANCE", icon: "Fish", value: "≈ 1.5", labelEn: "Hanifaru Bay", labelDv: "ހަނިފަރު", unitEn: "km", unitDv: "ކިލޯމީޓަރު" },
+      { order: 5, kind: "DISTANCE", icon: "Plane", value: "≈ 6", labelEn: "Dharavandhoo Airport", labelDv: "ދަރަވަންދޫ އެއަރޕޯޓް", unitEn: "km", unitDv: "ކިލޯމީޓަރު" },
+      { order: 6, kind: "DISTANCE", icon: "Navigation", value: "≈ 120", labelEn: "Malé", labelDv: "މާލެ", unitEn: "km", unitDv: "ކިލޯމީޓަރު" },
       { order: 7, icon: "Globe", value: "2011", labelEn: "Biosphere Reserve since", labelDv: "ބަޔޮސްފިއަރ ރިޒާރވްއަކަށް ކަނޑައެޅުނު އަހަރު", unitEn: "", unitDv: "" },
       { order: 8, icon: "Ship", value: "14", labelEn: "Registered vessels", labelDv: "ރަޖިސްޓަރީ އުޅަނދު", unitEn: "", unitDv: "" },
     ],
@@ -578,7 +580,7 @@ async function main() {
   // Downloads
   const documents = [
     { file: "job-application-form", category: "FORM", year: null, pages: 2, days: -4, titleEn: "Job Application Form", titleDv: "ވަޒީފާއަށް އެދޭ ފޯމު", descriptionEn: "Required for all council vacancies.", descriptionDv: "ކައުންސިލްގެ ހުރިހާ ވަޒީފާއަކަށް ކުރިމަތިލުމަށް ބޭނުންވާ ފޯމު." },
-    { file: "request-for-information-form", category: "FORM", year: null, pages: 1, days: -20, titleEn: "Request for Information Form", titleDv: "މަޢުލޫމާތު ހޯދުމަށް އެދޭ ފޯމު", descriptionEn: "Right to Information request form.", descriptionDv: "މަޢުލޫމާތު ހޯދައި ލިބިގަތުމުގެ ޙައްޤުގެ ދަށުން ހުށަހަޅާ ފޯމު." },
+    { file: "request-for-information-form", category: "FORM", keywords: "RTI, right to information, information request, މަޢުލޫމާތު", year: null, pages: 1, days: -20, titleEn: "Request for Information Form", titleDv: "މަޢުލޫމާތު ހޯދުމަށް އެދޭ ފޯމު", descriptionEn: "Right to Information request form.", descriptionDv: "މަޢުލޫމާތު ހޯދައި ލިބިގަތުމުގެ ޙައްޤުގެ ދަށުން ހުށަހަޅާ ފޯމު." },
     { file: "event-and-venue-permit-application", category: "FORM", year: null, pages: 2, days: -35, titleEn: "Event & Venue Permit Application", titleDv: "ޙަރަކާތް ބޭއްވުމާއި ތަން ބޭނުންކުރުމުގެ ހުއްދައަށް އެދޭ ފޯމު", descriptionEn: "For public events and use of the community hall or futsal court.", descriptionDv: "ޢާންމު ޙަރަކާތްތަކާއި ރަށުގެ ހޯލު ނުވަތަ ފުޓްސަލް ދަނޑު ބޭނުންކުރުމަށް." },
     { file: "waste-collection-registration-form", category: "FORM", year: null, pages: 1, days: -50, titleEn: "Waste Collection Registration Form", titleDv: "ކުނި ނެގުމުގެ ޚިދުމަތަށް ރަޖިސްޓްރީވުމުގެ ފޯމު", descriptionEn: "Register a household or business for weekly collection.", descriptionDv: "ހަފްތާއަކު އެއްފަހަރު ކުނި ނެގުމަށް ގެއެއް ނުވަތަ ވިޔަފާރިއެއް ރަޖިސްޓްރީކުރުން." },
     { file: "building-permit-application", category: "FORM", year: null, pages: 3, days: -64, titleEn: "Building Permit Application", titleDv: "ޢިމާރާތްކުރުމުގެ ހުއްދައަށް އެދޭ ފޯމު", descriptionEn: "Submit with site plan and structural drawings.", descriptionDv: "ގޯތީގެ ޗާޓާއި ޢިމާރާތުގެ ކުރެހުންތަކާއެކު ހުށަހަޅުއްވާ." },
@@ -591,42 +593,44 @@ async function main() {
     { file: `annual-report-${YEAR - 1}`, category: "REPORT", year: YEAR - 1, pages: 26, days: -240, titleEn: `Annual Report ${YEAR - 1}`, titleDv: `${YEAR - 1} ވަނަ އަހަރުގެ އަހަރީ ރިޕޯޓު`, descriptionEn: "Activities, projects and performance of the council.", descriptionDv: "ކައުންސިލްގެ ޙަރަކާތްތަކާއި، މަޝްރޫޢުތަކާއި، ހިންގުމުގެ ރިޕޯޓު." },
     { file: `financial-statement-${YEAR - 1}`, category: "REPORT", year: YEAR - 1, pages: 10, days: -235, titleEn: `Financial Statement ${YEAR - 1}`, titleDv: `${YEAR - 1} ވަނަ އަހަރުގެ މާލީ ބަޔާން`, descriptionEn: "Statement of income and expenditure for the year.", descriptionDv: "އަހަރުގެ އާމްދަނީއާއި ޚަރަދުގެ ބަޔާން." },
   ];
+  // The forms people ask for most, shown in the "Popular forms" strip
+  const pinned = ["job-application-form", "request-for-information-form", "building-permit-application"];
+  const docIdsByFile: Record<string, number> = {};
   for (const d of documents) {
     const file = writePdf(`${d.file}.pdf`, d.titleEn, [d.descriptionEn, "", "Secretariat of the Dhonfanu Council", "B. Dhonfanu, Republic of Maldives"], d.pages);
-    await prisma.document.create({
+    const doc = await prisma.document.create({
       data: {
         category: d.category,
         titleEn: d.titleEn,
         titleDv: d.titleDv,
         descriptionEn: d.descriptionEn,
         descriptionDv: d.descriptionDv,
+        keywords: d.keywords ?? "",
         year: d.year,
         fileUrl: file.url,
         fileName: file.name,
         fileType: "pdf",
         fileSize: file.size,
+        pinned: pinned.includes(d.file),
         publishedAt: daysFromNow(d.days, 9),
       },
     });
+    docIdsByFile[d.file] = doc.id;
   }
 
+  // Fee, time, what to bring, related forms and request questions for each service page
+  await applyServiceDetails(prisma, docIdsByFile);
+
   // A few sample citizen messages so the inbox is not empty in the demo
-  const wasteService = await prisma.service.findFirst({ where: { titleEn: "Waste Collection" } });
   const samples = [
     {
-      type: "COMPLAINT", status: "NEW", locale: "en", days: -1, serviceId: null,
+      type: "COMPLAINT", status: "NEW", locale: "en", days: -1,
       name: "Sample Resident", phone: "+960 790 0111", email: "",
       subject: "Street light not working near the school",
       message: "The street light at the corner next to the school gate has been off for about a week. It is very dark there at night. Please have it checked.",
     },
     {
-      type: "SERVICE", status: "NEW", locale: "dv", days: -2, serviceId: wasteService?.id ?? null,
-      name: "ނަމޫނާ ރައްޔިތެއް", phone: "+960 790 0112", email: "",
-      subject: "ބޮޑެތި ތަކެތި ނެގުމަށް އެދުން",
-      message: "ގޭގައި ހުރި ބާ ފަރުނީޗަރުތަކެއް ނަގައިދެއްވުން އެދެން. އަންނަ ހަފްތާގެ ތެރޭގައި ނަގައިދެވޭނެތޯ؟",
-    },
-    {
-      type: "INQUIRY", status: "RESOLVED", locale: "en", days: -9, serviceId: null,
+      type: "INQUIRY", status: "RESOLVED", locale: "en", days: -9,
       name: "Sample Business Owner", phone: "", email: "owner@example.com",
       subject: "Vendor stall permit for the weekend market",
       message: "I would like to know the fee and the documents needed to set up a food stall at the weekend market near the harbour.",
@@ -645,10 +649,41 @@ async function main() {
         email: s.email,
         subject: s.subject,
         message: s.message,
-        serviceId: s.serviceId,
         createdAt: created,
         resolvedAt: s.status === "RESOLVED" ? daysFromNow(s.days + 1, 10) : null,
         adminNote: s.status === "RESOLVED" ? "Replied by email with the fee schedule and permit form." : "",
+      },
+    });
+  }
+
+  // Sample service requests, one in each stage, so Service requests and tracking can be tried out
+  const svc = async (titleEn: string) => prisma.service.findFirst({ where: { titleEn } });
+  const [waste, venue, info] = await Promise.all([svc("Waste Collection"), svc("Venue Booking"), svc("Request for Information")]);
+  const requests = [
+    { service: waste, status: "NEW", locale: "dv", days: -1, name: "ނަމޫނާ ރައްޔިތެއް", phone: "+960 790 0112", answers: [["What do you need?", "ބޭނުންވަނީ ކޮން ޚިދުމަތެއް؟", "Bulk pick-up (furniture, appliances)", "ބޮޑެތި ތަކެތި ނެގުން"]], message: "ގޭގައި ހުރި ބާ ފަރުނީޗަރުތަކެއް ނަގައިދެއްވުން އެދެން.", publicNote: "" },
+    { service: venue, status: "IN_PROGRESS", locale: "en", days: -3, name: "Sample Youth Club", phone: "+960 790 0113", answers: [["Venue", "ތަން", "Community hall", "ރަށުގެ ހޯލު"]], message: "Prize-giving ceremony for the football tournament.", publicNote: "Please pay the booking fee at the council office before the event." },
+    { service: info, status: "COMPLETED", locale: "en", days: -12, name: "Sample Resident", phone: "+960 790 0114", answers: [["Information you are asking for", "ހޯދަން ބޭނުންވާ މަޢުލޫމާތު", "Number of plots given for housing in the last 5 years", "Number of plots given for housing in the last 5 years"]], message: "", publicNote: "The information was sent to you by email." },
+  ];
+  for (const [i, r] of requests.entries()) {
+    if (!r.service) continue;
+    const created = daysFromNow(r.days, 10);
+    await prisma.serviceRequest.create({
+      data: {
+        reference: `SR-${YEAR}-${String(i + 1).padStart(4, "0")}`,
+        serviceId: r.service.id,
+        serviceTitleEn: r.service.titleEn,
+        serviceTitleDv: r.service.titleDv,
+        name: r.name,
+        nationalId: "A000000",
+        phone: r.phone,
+        answers: JSON.stringify(r.answers.map(([labelEn, labelDv, en, dv]) => ({ labelEn, labelDv, type: "TEXT", en, dv }))),
+        message: r.message,
+        locale: r.locale,
+        status: r.status,
+        publicNote: r.publicNote,
+        createdAt: created,
+        startedAt: r.status === "NEW" ? null : daysFromNow(r.days + 1, 9),
+        closedAt: r.status === "COMPLETED" ? daysFromNow(r.days + 5, 14) : null,
       },
     });
   }

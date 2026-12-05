@@ -214,13 +214,15 @@ model Decision {
 /// Downloads: forms, regulations, budgets, plans and reports.
 model Document {
   id Int @id @default(autoincrement())
-  /// FORM | REGULATION | BUDGET | PLAN | REPORT | OTHER
+  /// FORM | REGULATION | POLICY | BUDGET | PLAN | REPORT | OTHER
   category String @default("FORM")
 
   titleEn       String @default("")
   titleDv       String @default("")
   descriptionEn String @default("")
   descriptionDv String @default("")
+  /// Extra words that help search find the document (never shown), e.g. "RTI, information request"
+  keywords      String @default("")
 
   fileUrl  String @default("")
   fileName String @default("")
@@ -229,6 +231,8 @@ model Document {
   year     Int?
 
   published   Boolean  @default(true)
+  /// Shown in "Popular forms" at the top of Downloads
+  pinned      Boolean  @default(false)
   publishedAt DateTime @default(now())
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -247,17 +251,33 @@ model Service {
 
   /// Icon name from src/components/Icon.tsx
   icon    String @default("FileText")
-  /// Optional link (e.g. /downloads?category=FORM). Empty = opens the inquiry form.
+  /// Optional link (e.g. an outside portal). Empty = the service page has its own request form.
   linkUrl String @default("")
 
-  featured Boolean @default(true)
-  active   Boolean @default(true)
-  order    Int     @default(0)
+  /// Shown on the service page, e.g. "MVR 100" / "Free" and "5 working days"
+  feeEn          String @default("")
+  feeDv          String @default("")
+  durationEn     String @default("")
+  durationDv     String @default("")
+  /// What to have ready, one item per line
+  requirementsEn String @default("")
+  requirementsDv String @default("")
+  /// Related Downloads: Document ids, comma separated
+  documentIds    String @default("")
+
+  featured      Boolean @default(true)
+  active        Boolean @default(true)
+  /// Off = the page stays up but the request form is replaced by a note
+  accepting     Boolean @default(true)
+  /// Ask for the applicant's National ID card number
+  askNationalId Boolean @default(true)
+  order         Int     @default(0)
 
   /// JSON: custom request-form fields (src/lib/form-fields.ts)
   fields String @default("[]")
 
   submissions Submission[]
+  requests    ServiceRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -275,6 +295,19 @@ model PageContent {
   updatedAt DateTime @updatedAt
 }
 
+/// Photos for a text block's slideshow (About Dhonfanu introduction and history). Lowest order shows first.
+model PagePhoto {
+  id        Int      @id @default(autoincrement())
+  pageKey   String
+  url       String
+  captionEn String   @default("")
+  captionDv String   @default("")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([pageKey, order])
+}
+
 /// Island statistics (population, land area, distance to Hanifaru Bay…).
 model IslandStat {
   id      Int    @id @default(autoincrement())
@@ -284,6 +317,8 @@ model IslandStat {
   unitEn  String @default("")
   unitDv  String @default("")
   icon    String @default("Users")
+  /// NUMBER (island numbers band) | DISTANCE (stop on the distance route line)
+  kind    String @default("NUMBER")
   order   Int    @default(0)
 }
 
@@ -295,8 +330,47 @@ model Facility {
   descriptionEn String @default("")
   descriptionDv String @default("")
   phone         String @default("")
+  /// Optional photo; without one the card shows the icon on a coloured panel
+  photoUrl      String @default("")
   icon          String @default("Building2")
   order         Int    @default(0)
+}
+
+/// Requests sent from a service page. Tracked by reference number + phone on /services/track.
+model ServiceRequest {
+  id        Int    @id @default(autoincrement())
+  /// SR-2026-0001
+  reference String @unique
+
+  serviceId      Int?
+  service        Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  /// Service name at the time of the request, in case the service is renamed or deleted
+  serviceTitleEn String   @default("")
+  serviceTitleDv String   @default("")
+
+  name       String
+  nationalId String @default("")
+  phone      String
+  email      String @default("")
+  address    String @default("")
+  message    String @default("")
+  /// JSON snapshot of the service's custom field answers
+  answers    String @default("[]")
+  locale     String @default("dv")
+
+  /// NEW | IN_PROGRESS | COMPLETED | REJECTED
+  status     String    @default("NEW")
+  /// Shown to the applicant on the tracking page
+  publicNote String    @default("")
+  /// Staff only
+  adminNote  String    @default("")
+  startedAt  DateTime?
+  closedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([serviceId])
 }
 
 /// Messages, complaints and service inquiries sent from the public portal.

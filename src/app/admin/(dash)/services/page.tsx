@@ -32,7 +32,7 @@ export default async function ServicesAdmin({ searchParams }: { searchParams: Pr
                 <p className="truncate font-semibold text-navy" dir="auto">
                   {s.titleEn || s.titleDv}
                 </p>
-                <p className="truncate text-xs text-navy/55">{s.linkUrl || "Opens the online request form"}</p>
+                <p className="truncate text-xs text-navy/55">{s.linkUrl ? `Links to ${s.linkUrl}` : s.accepting ? "Online request form" : "Not accepting requests"}</p>
               </div>
               <div className="flex shrink-0 gap-2">
                 <EditLink href={`/admin/services/${s.id}`} />

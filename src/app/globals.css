@@ -280,3 +280,18 @@ html[lang="dv"] .prose-civic :is(h2, h3, h4),
     radial-gradient(60rem 22rem at 100% 0%, rgb(22 125 141 / 0.35), transparent 60%),
     radial-gradient(40rem 18rem at 0% 100%, rgb(185 228 232 / 0.1), transparent 60%);
 }
+
+/* --- Photo slideshow: the bar that fills until the next photo -------------- */
+@keyframes slide-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.slide-progress {
+  animation-name: slide-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}

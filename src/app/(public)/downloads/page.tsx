@@ -6,6 +6,7 @@ import { formatBytes, formatDate } from "@/lib/format";
 import { DOCUMENT_CATEGORIES, oneOf } from "@/lib/constants";
 import { PageHeader } from "@/components/site/PageHeader";
 import { DownloadsBrowser, type DownloadItem } from "@/components/site/DownloadsBrowser";
+import { searchText } from "@/lib/search-text";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDict(await getLocale());
@@ -29,12 +30,13 @@ export default async function DownloadsPage({ searchParams }: { searchParams: Pr
       categoryLabel: t.docCat[category],
       title: pick(locale, d.titleEn, d.titleDv),
       description: pick(locale, d.descriptionEn, d.descriptionDv),
-      haystack: [d.titleEn, d.titleDv, d.descriptionEn, d.descriptionDv, d.year ?? ""].join(" ").toLowerCase(),
+      haystack: searchText([d.titleEn, d.titleDv, d.descriptionEn, d.descriptionDv, d.keywords, d.fileName, d.year ?? ""].join(" ")),
       fileUrl: d.fileUrl,
       fileType: d.fileType || "file",
       fileSize: formatBytes(d.fileSize),
       year: d.year,
       date: formatDate(d.publishedAt, locale),
+      pinned: d.pinned,
     };
   });
 
@@ -55,6 +57,9 @@ export default async function DownloadsPage({ searchParams }: { searchParams: Pr
             download: t.common.download,
             view: t.common.view,
             clear: t.close,
+            popular: t.downloads.popular,
+            year: t.downloads.year,
+            allYears: t.downloads.allYears,
           }}
         />
       </div>

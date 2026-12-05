@@ -59,6 +59,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               { titleDv: { contains: q } },
               { descriptionEn: { contains: q } },
               { descriptionDv: { contains: q } },
+              { keywords: { contains: q } },
+              { fileName: { contains: q } },
             ],
           },
           orderBy: { publishedAt: "desc" },

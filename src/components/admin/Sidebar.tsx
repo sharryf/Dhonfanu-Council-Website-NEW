@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
+  ClipboardList,
   ExternalLink,
   FileText,
   Gavel,
@@ -23,6 +24,7 @@ import {
 
 const LINKS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/requests", label: "Service requests", icon: ClipboardList },
   { href: "/admin/submissions", label: "Citizen inbox", icon: Inbox },
   { href: "/admin/announcements", label: "Announcements & tenders", icon: Megaphone },
   { href: "/admin/news", label: "News & updates", icon: Newspaper },
@@ -40,12 +42,14 @@ export function Sidebar({
   logoUrl,
   username,
   inboxCount,
+  requestCount,
   logoutAction,
 }: {
   councilName: string;
   logoUrl: string;
   username: string;
   inboxCount: number;
+  requestCount: number;
   logoutAction: () => Promise<void>;
 }) {
   const pathname = usePathname();
@@ -100,6 +104,9 @@ export function Sidebar({
                     <span className="flex-1">{link.label}</span>
                     {link.href === "/admin/submissions" && inboxCount > 0 && (
                       <span className="rounded-full bg-aqua px-2 text-xs font-bold text-navy">{inboxCount}</span>
+                    )}
+                    {link.href === "/admin/requests" && requestCount > 0 && (
+                      <span className="rounded-full bg-aqua px-2 text-xs font-bold text-navy">{requestCount}</span>
                     )}
                   </Link>
                 </li>

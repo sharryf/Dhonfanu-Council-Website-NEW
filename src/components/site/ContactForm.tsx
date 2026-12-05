@@ -1,28 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
-import { CircleCheck, Send, TriangleAlert } from "lucide-react";
+import { ArrowRight, CircleCheck, Info, Send, TriangleAlert } from "lucide-react";
 import { submitContact, type ContactState } from "@/app/(public)/contact/actions";
 import type { Dict } from "@/lib/i18n";
-import type { FieldType } from "@/lib/form-fields";
-
-export type FormField = { id: string; type: FieldType; required: boolean; label: string; help: string; options: string[] };
 
 type Props = {
   t: Dict["contact"];
-  services: { id: number; title: string; fields: FormField[] }[];
   defaultType: string;
-  defaultServiceId: string;
 };
 
-export function ContactForm({ t, services, defaultType, defaultServiceId }: Props) {
+/** Inquiries, complaints and feedback. Service requests are sent from each service's own page. */
+export function ContactForm({ t, defaultType }: Props) {
   const [state, action, pending] = useActionState<ContactState, FormData>(submitContact, null);
   // Bumping the key gives a fresh, empty form after a successful submission.
   const [formKey, setFormKey] = useState(0);
   const [dismissed, setDismissed] = useState<ContactState>(null);
-
-  const [serviceId, setServiceId] = useState(defaultServiceId);
-  const fields = services.find((s) => String(s.id) === serviceId)?.fields ?? [];
 
   // Submitting by hand stops React from clearing the form when the server reports a mistake.
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -32,7 +26,6 @@ export function ContactForm({ t, services, defaultType, defaultServiceId }: Prop
   }
 
   const errors: Record<string, string> = {
-    fields: t.errorFields,
     required: t.errorRequired,
     email: t.errorEmail,
     long: t.errorTooLong,
@@ -57,7 +50,6 @@ export function ContactForm({ t, services, defaultType, defaultServiceId }: Prop
             className="btn-outline"
             onClick={() => {
               setDismissed(state);
-              setServiceId("");
               setFormKey((k) => k + 1);
             }}
           >
@@ -81,7 +73,7 @@ export function ContactForm({ t, services, defaultType, defaultServiceId }: Prop
 
       <fieldset>
         <legend className="label">{t.type}</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2">
           {(Object.keys(t.types) as (keyof typeof t.types)[]).map((key) => (
             <label
               key={key}
@@ -93,22 +85,6 @@ export function ContactForm({ t, services, defaultType, defaultServiceId }: Prop
           ))}
         </div>
       </fieldset>
-
-      {services.length > 0 && (
-        <div>
-          <label htmlFor="cf-service" className="label">
-            {t.service} <span className="font-normal text-navy/45">({t.optional})</span>
-          </label>
-          <select id="cf-service" name="serviceId" value={serviceId} onChange={(e) => setServiceId(e.target.value)} className="input">
-            <option value="">{t.serviceNone}</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
@@ -131,14 +107,6 @@ export function ContactForm({ t, services, defaultType, defaultServiceId }: Prop
         </div>
       </div>
 
-      {fields.length > 0 && (
-        <div key={serviceId} className="grid gap-5 rounded-xl bg-aqua-soft p-4 sm:p-5">
-          {fields.map((f) => (
-            <CustomField key={f.id} field={f} t={t} />
-          ))}
-        </div>
-      )}
-
       <div>
         <label htmlFor="cf-subject" className="label">
           {t.subject} <span className="font-normal text-navy/45">({t.optional})</span>
@@ -148,10 +116,19 @@ export function ContactForm({ t, services, defaultType, defaultServiceId }: Prop
 
       <div>
         <label htmlFor="cf-message" className="label">
-          {t.message} {fields.length > 0 && <span className="font-normal text-navy/45">({t.optional})</span>}
+          {t.message}
         </label>
-        <textarea id="cf-message" name="message" required={fields.length === 0} minLength={fields.length === 0 ? 5 : undefined} maxLength={4000} rows={6} dir="auto" className="input resize-y" />
+        <textarea id="cf-message" name="message" required minLength={5} maxLength={4000} rows={6} dir="auto" className="input resize-y" />
       </div>
+
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-aqua-soft px-4 py-3 text-sm text-navy">
+        <Info className="size-4 shrink-0 text-teal" aria-hidden="true" />
+        <span>{t.serviceHint}</span>
+        <Link href="/services" className="inline-flex items-center gap-1 font-semibold text-teal hover:underline">
+          {t.serviceLink}
+          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
+        </Link>
+      </p>
 
       {/* Honeypot — hidden from people, tempting for bots. */}
       <div className="hidden" aria-hidden="true">
@@ -169,50 +146,5 @@ export function ContactForm({ t, services, defaultType, defaultServiceId }: Prop
         </button>
       </div>
     </form>
-  );
-}
-
-/** One staff-defined question. */
-function CustomField({ field: f, t }: { field: FormField; t: Dict["contact"] }) {
-  const id = `cf-x-${f.id}`;
-  const common = { id, name: `f_${f.id}`, required: f.required, className: "input", "aria-describedby": f.help ? `${id}-help` : undefined };
-  return (
-    <div>
-      <label htmlFor={id} className="label">
-        {f.label} {!f.required && <span className="font-normal text-navy/45">({t.optional})</span>}
-      </label>
-      {f.type === "LONG" ? (
-        <textarea {...common} rows={4} maxLength={2000} dir="auto" />
-      ) : f.type === "SELECT" || f.type === "YESNO" ? (
-        <select {...common} defaultValue="">
-          <option value="">{t.choose}</option>
-          {f.type === "YESNO" ? (
-            <>
-              <option value="yes">{t.yes}</option>
-              <option value="no">{t.no}</option>
-            </>
-          ) : (
-            f.options.map((o, i) => (
-              <option key={i} value={i}>
-                {o}
-              </option>
-            ))
-          )}
-        </select>
-      ) : (
-        <input
-          {...common}
-          type={f.type === "NUMBER" ? "number" : f.type === "DATE" ? "date" : "text"}
-          step={f.type === "NUMBER" ? "any" : undefined}
-          maxLength={f.type === "TEXT" ? 200 : undefined}
-          dir={f.type === "TEXT" ? "auto" : undefined}
-        />
-      )}
-      {f.help && (
-        <p id={`${id}-help`} className="mt-1 text-xs text-navy/55">
-          {f.help}
-        </p>
-      )}
-    </div>
   );
 }
