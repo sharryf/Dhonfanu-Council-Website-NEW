@@ -1,6 +1,6 @@
 import type { Service } from "@prisma/client";
 import { ActionForm } from "@/components/admin/ActionForm";
-import { Bilingual, Checkbox, Grid, IconSelect, Section, TextInput } from "@/components/admin/fields";
+import { Bilingual, Checkbox, Grid, IconSelect, Section, Select, TextInput } from "@/components/admin/fields";
 import { FieldBuilder } from "@/components/admin/FieldBuilder";
 import { parseFields } from "@/lib/form-fields";
 import { parseIds } from "@/lib/requests";
@@ -9,7 +9,15 @@ import { saveService } from "../../actions";
 
 type DocOption = { id: number; titleEn: string; titleDv: string; category: string };
 
-export function ServiceForm({ item, documents }: { item?: Service; documents: DocOption[] }) {
+export function ServiceForm({
+  item,
+  documents,
+  categories,
+}: {
+  item?: Service;
+  documents: DocOption[];
+  categories: { id: number; nameEn: string }[];
+}) {
   const linked = new Set(parseIds(item?.documentIds ?? ""));
   return (
     <ActionForm action={saveService} submitLabel={item ? "Save changes" : "Add service"}>
@@ -27,12 +35,12 @@ export function ServiceForm({ item, documents }: { item?: Service; documents: Do
             hint="Lowest number is shown first."
           />
         </Grid>
-        <Bilingual
+        <Select
           label="Filter tab on the Services page"
-          name="category"
-          en={item?.categoryEn}
-          dv={item?.categoryDv}
-          hint='For example "Land & housing". Shown as a filter tab on the Services page. Leave empty to list it under "Other services".'
+          name="categoryId"
+          defaultValue={String(item?.categoryId ?? "")}
+          options={[{ value: "", label: "Other services (no tab)" }, ...categories.map((c) => ({ value: String(c.id), label: c.nameEn }))]}
+          hint="Choose the group this service is listed under. Add or rename groups under Categories."
         />
         <Checkbox
           label="Most used"

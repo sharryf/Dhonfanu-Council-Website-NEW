@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ServicesPage() {
   const { locale, t } = await getContext();
   const [services, intro] = await Promise.all([
-    prisma.service.findMany({ where: { active: true }, orderBy: [{ order: "asc" }, { id: "asc" }] }),
+    prisma.service.findMany({ where: { active: true }, orderBy: [{ order: "asc" }, { id: "asc" }], include: { category: true } }),
     getPageContent("services.intro"),
   ]);
   const introText = pick(locale, intro?.bodyEn, intro?.bodyDv);
@@ -51,9 +51,13 @@ export default async function ServicesPage() {
               icon: s.icon,
               fee: pick(locale, s.feeEn, s.feeDv),
               duration: pick(locale, s.durationEn, s.durationDv),
-              category: pick(locale, s.categoryEn, s.categoryDv).trim(),
+              categoryId: s.categoryId,
+              category: s.category ? pick(locale, s.category.nameEn, s.category.nameDv) : "",
+              categoryOrder: s.category?.order ?? 0,
               popular: s.popular,
-              haystack: searchText([s.titleEn, s.titleDv, s.descriptionEn, s.descriptionDv, s.categoryEn, s.categoryDv].join(" ")),
+              haystack: searchText(
+                [s.titleEn, s.titleDv, s.descriptionEn, s.descriptionDv, s.category?.nameEn, s.category?.nameDv].join(" "),
+              ),
               mode: s.linkUrl ? "link" : s.accepting ? "apply" : "closed",
             }))}
           />

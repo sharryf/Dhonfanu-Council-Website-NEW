@@ -14,7 +14,10 @@ export type DirectoryService = {
   icon: string;
   fee: string;
   duration: string;
+  /** Filter tab: null = Other services */
+  categoryId: number | null;
   category: string;
+  categoryOrder: number;
   popular: boolean;
   /** Both languages as searchText(), so search works whichever script is typed. */
   haystack: string;
@@ -36,6 +39,8 @@ type Labels = Pick<
   | "notAccepting"
   | "seeDetails"
 >;
+
+const NONE = "none";
 
 function ServiceCard({ s, t }: { s: DirectoryService; t: Labels }) {
   const closed = s.mode === "closed";
@@ -93,26 +98,27 @@ export function ServiceDirectory({ services, intro, t }: { services: DirectorySe
   const [category, setCategory] = useState("ALL");
 
   const tabs = useMemo(() => {
-    const names: string[] = [];
-    for (const s of services) if (!names.includes(s.category)) names.push(s.category);
-    // Named groups first, in the order their first service appears; the unnamed one last.
-    names.sort((a, b) => Number(a === "") - Number(b === ""));
-    return names.length === 1 && names[0] === ""
-      ? []
-      : [{ key: "ALL", label: t.all }, ...names.map((n) => ({ key: n || "\u0000", label: n || t.otherServices }))];
+    const seen = new Map<string, { label: string; order: number }>();
+    for (const s of services) {
+      const key = s.categoryId === null ? NONE : String(s.categoryId);
+      if (!seen.has(key)) seen.set(key, { label: s.category || "", order: s.categoryId === null ? Infinity : s.categoryOrder });
+    }
+    // No category set on any service: no tabs, just the search and the grid.
+    if (seen.size === 1 && seen.has(NONE)) return [];
+    const named = [...seen.entries()].sort((x, y) => x[1].order - y[1].order);
+    return [{ key: "ALL", label: t.all }, ...named.map(([key, v]) => ({ key, label: key === NONE ? t.otherServices : v.label }))];
   }, [services, t.all, t.otherServices]);
 
+  const keyOf = (s: DirectoryService) => (s.categoryId === null ? NONE : String(s.categoryId));
   const counts = useMemo(() => {
     const map: Record<string, number> = { ALL: services.length };
-    for (const s of services) map[s.category || "\u0000"] = (map[s.category || "\u0000"] ?? 0) + 1;
+    for (const s of services) map[keyOf(s)] = (map[keyOf(s)] ?? 0) + 1;
     return map;
   }, [services]);
 
   const visible = useMemo(() => {
     const words = searchText(query).split(" ").filter(Boolean);
-    return services.filter(
-      (s) => (category === "ALL" || (s.category || "\u0000") === category) && words.every((w) => s.haystack.includes(` ${w}`)),
-    );
+    return services.filter((s) => (category === "ALL" || keyOf(s) === category) && words.every((w) => s.haystack.includes(` ${w}`)));
   }, [services, category, query]);
 
   const popular = services.filter((s) => s.popular);

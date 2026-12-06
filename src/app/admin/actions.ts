@@ -712,8 +712,7 @@ export async function saveService(_prev: FormState, fd: FormData): Promise<FormS
       descriptionEn: str(fd, "descriptionEn", 600),
       descriptionDv: str(fd, "descriptionDv", 600),
       icon: icon(fd),
-      categoryEn: str(fd, "categoryEn", 60),
-      categoryDv: str(fd, "categoryDv", 60),
+      categoryId: (await prisma.serviceCategory.findUnique({ where: { id: int(fd, "categoryId", 0) } }))?.id ?? null,
       popular: bool(fd, "popular"),
       linkUrl: linkRaw,
       feeEn: str(fd, "feeEn", 80),
@@ -736,6 +735,42 @@ export async function saveService(_prev: FormState, fd: FormData): Promise<FormS
   }
   refresh();
   redirect("/admin/services?saved=1");
+}
+
+// --- service categories (filter tabs on the Services page) ---------------------
+
+/** Adds a category, or renames / reorders one. Services keep pointing at it, so renaming updates them all. */
+export async function saveServiceCategory(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = idOf(fd);
+  const nameEn = str(fd, "nameEn", 60);
+  const nameDv = str(fd, "nameDv", 60);
+  if (!nameEn) return fail("Enter the English name.");
+  try {
+    const cats = await prisma.serviceCategory.findMany();
+    const clash = cats.find((c) => c.id !== id && c.nameEn.toLowerCase() === nameEn.toLowerCase());
+    if (clash) return fail(`There is already a category called "${clash.nameEn}".`);
+    if (id) {
+      if (!cats.some((c) => c.id === id)) return fail("This category no longer exists.");
+      await prisma.serviceCategory.update({ where: { id }, data: { nameEn, nameDv, order: int(fd, "order", 0) } });
+    } else {
+      const order = Math.max(0, ...cats.map((c) => c.order)) + 1;
+      await prisma.serviceCategory.create({ data: { nameEn, nameDv, order } });
+    }
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done(id ? "Category saved." : `Added "${nameEn}".`);
+}
+
+/** Removes a category. Its services are not deleted; they move to "Other services". */
+export async function deleteServiceCategory(fd: FormData) {
+  await requireAdmin();
+  const id = idOf(fd);
+  if (id) await prisma.serviceCategory.deleteMany({ where: { id } });
+  refresh();
+  redirect("/admin/services/categories?deleted=1");
 }
 
 export async function deleteService(fd: FormData) {

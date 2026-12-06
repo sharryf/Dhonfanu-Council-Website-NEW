@@ -241,6 +241,16 @@ model Document {
 }
 
 /// E-Service cards shown on the home page and /services.
+/// A filter tab on the Services page, managed in Admin → E-Services → Categories
+model ServiceCategory {
+  id        Int       @id @default(autoincrement())
+  nameEn    String
+  nameDv    String    @default("")
+  order     Int       @default(0)
+  services  Service[]
+  createdAt DateTime  @default(now())
+}
+
 model Service {
   id Int @id @default(autoincrement())
 
@@ -265,9 +275,9 @@ model Service {
   /// Related Downloads: Document ids, comma separated
   documentIds    String @default("")
 
-  /// Heading the service is listed under on the Services page (empty = "Other services")
-  categoryEn    String  @default("")
-  categoryDv    String  @default("")
+  /// Filter tab on the Services page; empty = Other services
+  categoryId    Int?
+  category      ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   /// Shown in the "Most used" row at the top of the Services page
   popular       Boolean @default(false)
   featured      Boolean @default(true)
