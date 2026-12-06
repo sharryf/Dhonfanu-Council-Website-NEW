@@ -22,6 +22,7 @@ import {
 } from "@/lib/constants";
 import { ICON_NAMES } from "@/components/Icon";
 import { parseFields, parseOptions } from "@/lib/form-fields";
+import { removeStored } from "@/lib/request-files";
 import { ATTENDANCE, MEETING_TYPES, RESULTS, VOTES, meetingName, type Attendee, type Vote } from "@/lib/meetings";
 import { categoryKey, getNewsCategories } from "@/lib/news-categories";
 
@@ -935,7 +936,12 @@ export async function updateServiceRequest(_prev: FormState, fd: FormData): Prom
 export async function deleteServiceRequest(fd: FormData) {
   await requireAdmin();
   const id = idOf(fd);
-  if (id) await prisma.serviceRequest.deleteMany({ where: { id } });
+  if (id) {
+    // The documents are deleted with the request, from the database and from the disk.
+    const files = await prisma.requestFile.findMany({ where: { requestId: id }, select: { storedName: true } });
+    await prisma.serviceRequest.deleteMany({ where: { id } });
+    await removeStored(files.map((f) => f.storedName));
+  }
   refresh();
 }
 

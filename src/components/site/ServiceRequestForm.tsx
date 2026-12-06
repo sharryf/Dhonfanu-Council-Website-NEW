@@ -24,10 +24,14 @@ export function ServiceRequestForm({
   const [formKey, setFormKey] = useState(0);
   const [dismissed, setDismissed] = useState<RequestState>(null);
   const [copied, setCopied] = useState(false);
+  const [waiting, setWaiting] = useState(false);
 
   // Submitting by hand stops React from clearing the form when the server reports a mistake.
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Documents upload as soon as they are chosen; sending before they finish would lose them.
+    if (e.currentTarget.querySelector("[data-uploading]")) return setWaiting(true);
+    setWaiting(false);
     const fd = new FormData(e.currentTarget);
     startTransition(() => action(fd));
   }
@@ -35,6 +39,7 @@ export function ServiceRequestForm({
   const errors: Record<string, string> = {
     required: t.errorRequired,
     fields: t.errorFields,
+    files: t.errorFiles,
     email: t.errorEmail,
     long: t.errorTooLong,
     rate: t.errorRate,
@@ -90,6 +95,12 @@ export function ServiceRequestForm({
       <h2 className="text-xl font-bold text-navy">{t.formTitle}</h2>
       <input type="hidden" name="serviceId" value={serviceId} />
 
+      {waiting && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t.filesWaiting}
+        </p>
+      )}
       {state && !state.ok && state.error && (
         <p role="alert" className="flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

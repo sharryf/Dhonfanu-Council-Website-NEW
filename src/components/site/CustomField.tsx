@@ -1,7 +1,8 @@
 import type { FieldType } from "@/lib/form-fields";
+import { FileField, type FileLabels } from "@/components/site/FileField";
 
 /** A staff-defined question, already translated for the visitor's language. */
-export type FormField = { id: string; type: FieldType; required: boolean; label: string; help: string; options: string[] };
+export type FormField = { id: string; type: FieldType; required: boolean; label: string; help: string; options: string[]; maxFiles: number };
 
 /** One custom question on a service request form. Posted as `f_<id>`. */
 export function CustomField({
@@ -9,9 +10,10 @@ export function CustomField({
   labels,
 }: {
   field: FormField;
-  labels: { optional: string; choose: string; yes: string; no: string };
+  labels: { optional: string; choose: string; yes: string; no: string } & FileLabels;
 }) {
   const id = `cf-x-${f.id}`;
+  if (f.type === "FILE") return <FileField field={f} labels={labels} />;
   const common = { id, name: `f_${f.id}`, required: f.required, className: "input", "aria-describedby": f.help ? `${id}-help` : undefined };
   return (
     <div>

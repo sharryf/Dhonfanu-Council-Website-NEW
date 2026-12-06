@@ -13,6 +13,7 @@ type Field = {
   helpEn?: string;
   helpDv?: string;
   options?: string;
+  maxFiles?: number;
 };
 
 type Details = {
@@ -98,6 +99,15 @@ export const SERVICE_DETAILS: Record<string, Details> = {
         required: true,
         options: "Plot registration | ގޯތި ރަޖިސްޓްރީ\nBoundary letter | އިންފާރުގެ ލިޔުން\nBuilding permit | ޢިމާރާތްކުރުމުގެ ހުއްދަ",
       },
+      {
+        id: "idcopy",
+        labelEn: "Copy of your National ID card",
+        labelDv: "ދިވެހި ރައްޔިތެއްކަން ދޭހަކުރާ ކާޑުގެ ކޮޕީ",
+        type: "FILE",
+        required: true,
+        maxFiles: 1,
+      },
+      { id: "plans", labelEn: "Site plan and drawings", labelDv: "ސައިޓް ޕްލޭނާއި ޑްރޯއިންގް", type: "FILE", required: false, maxFiles: 3 },
     ],
   },
   "Venue Booking": {
@@ -155,7 +165,7 @@ export async function applyServiceDetails(prisma: PrismaClient, docIdsByFile: Re
           .filter(Boolean)
           .join(","),
         ...(d.fields && (!onlyEmpty || service.fields === "[]")
-          ? { fields: JSON.stringify(d.fields.map((f) => ({ helpEn: "", helpDv: "", options: "", ...f }))) }
+          ? { fields: JSON.stringify(d.fields.map((f) => ({ helpEn: "", helpDv: "", options: "", maxFiles: 1, ...f }))) }
           : {}),
       },
     });

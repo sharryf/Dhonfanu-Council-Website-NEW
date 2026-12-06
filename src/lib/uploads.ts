@@ -40,7 +40,7 @@ function startsWith(buf: Buffer, bytes: number[]): boolean {
 }
 
 /** Checks the file's leading bytes so a renamed file cannot slip through. */
-function contentMatches(ext: string, buf: Buffer): boolean {
+export function contentMatches(ext: string, buf: Buffer): boolean {
   switch (ext) {
     case "pdf":
       return buf.subarray(0, 5).toString("latin1") === "%PDF-";

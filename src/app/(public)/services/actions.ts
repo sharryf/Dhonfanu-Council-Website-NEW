@@ -12,10 +12,11 @@ import { REQUEST_STATUSES, oneOf } from "@/lib/constants";
 import { parseFields, readAnswers } from "@/lib/form-fields";
 import { formatDate } from "@/lib/format";
 import { phoneKey, requestReference } from "@/lib/requests";
+import { MAX_FILES_PER_REQUEST, cleanFileName, commitStaged, findStaged, isToken, removeStored } from "@/lib/request-files";
 
 export type RequestState = {
   ok: boolean;
-  error?: "required" | "fields" | "email" | "long" | "rate" | "closed" | "generic";
+  error?: "required" | "fields" | "files" | "email" | "long" | "rate" | "closed" | "generic";
   reference?: string;
 } | null;
 
@@ -55,6 +56,27 @@ export async function submitServiceRequest(_prev: RequestState, fd: FormData): P
     const answers = readAnswers(parseFields(service.fields), (key) => text(fd, key));
     if (!answers) return { ok: false, error: "fields" };
 
+    // Documents were uploaded while the form was open; here we only check the receipts that came with it.
+    const fields = parseFields(service.fields);
+    const files: { fieldId: string; labelEn: string; labelDv: string; name: string; storedName: string; size: number }[] = [];
+    const seen = new Set<string>();
+    for (const f of fields.filter((x) => x.type === "FILE")) {
+      let list: unknown[] = [];
+      try {
+        const parsed: unknown = JSON.parse(text(fd, `f_${f.id}`) || "[]");
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {}
+      if (list.length > f.maxFiles || (f.required && list.length === 0)) return { ok: false, error: "files" };
+      for (const entry of list) {
+        const { t, n } = (entry ?? {}) as { t?: unknown; n?: unknown };
+        const staged = isToken(t) && !seen.has(t) ? await findStaged(t) : null;
+        if (!staged || !isToken(t)) return { ok: false, error: "files" };
+        seen.add(t);
+        files.push({ fieldId: f.id, labelEn: f.labelEn, labelDv: f.labelDv, name: cleanFileName(n), ...staged });
+      }
+    }
+    if (files.length > MAX_FILES_PER_REQUEST) return { ok: false, error: "files" };
+
     const created = await prisma.serviceRequest.create({
       data: {
         reference: `pending-${randomUUID()}`,
@@ -71,6 +93,17 @@ export async function submitServiceRequest(_prev: RequestState, fd: FormData): P
         locale: await getLocale(),
       },
     });
+
+    if (files.length) {
+      try {
+        for (const file of files) await commitStaged(file.storedName);
+        await prisma.requestFile.createMany({ data: files.map((file) => ({ ...file, requestId: created.id })) });
+      } catch (err) {
+        await removeStored(files.map((file) => file.storedName));
+        await prisma.serviceRequest.delete({ where: { id: created.id } }).catch(() => {});
+        throw err;
+      }
+    }
 
     // Numbered per year. If two requests arrive at the same moment, the second simply takes the next number.
     const year = created.createdAt.getFullYear();

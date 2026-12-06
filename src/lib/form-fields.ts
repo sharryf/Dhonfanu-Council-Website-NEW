@@ -1,6 +1,6 @@
 /** Custom request-form fields that staff define per E-Service, and the answers citizens send. */
 
-export const FIELD_TYPES = ["TEXT", "LONG", "NUMBER", "DATE", "SELECT", "YESNO"] as const;
+export const FIELD_TYPES = ["TEXT", "LONG", "NUMBER", "DATE", "SELECT", "YESNO", "FILE"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   TEXT: "Short text",
@@ -9,9 +9,11 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   DATE: "Date",
   SELECT: "Dropdown",
   YESNO: "Yes / No",
+  FILE: "File upload",
 };
 
 export const MAX_FIELDS = 30;
+export const MAX_FILES_PER_FIELD = 5;
 
 export type FieldDef = {
   id: string;
@@ -23,6 +25,8 @@ export type FieldDef = {
   helpDv: string;
   /** Dropdown choices, one per line: "English | ދިވެހި" (either side alone is fine). */
   options: string;
+  /** File upload fields: how many files the applicant may attach (1–5). */
+  maxFiles: number;
 };
 
 /** Saved with each request, so editing the form later never changes old requests. */
@@ -54,6 +58,7 @@ export function parseFields(json: string): FieldDef[] {
         helpEn: clip(f.helpEn, 300),
         helpDv: clip(f.helpDv, 300),
         options: clip(f.options, 2000),
+        maxFiles: Math.min(Math.max(Math.round(Number(f.maxFiles)) || 1, 1), MAX_FILES_PER_FIELD),
       };
     });
 }
@@ -75,6 +80,7 @@ export function parseOptions(options: string): { en: string; dv: string }[] {
 export function readAnswers(fields: FieldDef[], value: (name: string) => string): Answer[] | null {
   const answers: Answer[] = [];
   for (const f of fields) {
+    if (f.type === "FILE") continue; // attachments are handled with the uploaded files, not as text answers
     const raw = value(`f_${f.id}`).trim();
     if (!raw) {
       if (f.required) return null;

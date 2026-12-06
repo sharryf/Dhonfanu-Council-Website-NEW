@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail, Phone, Printer } from "lucide-react";
+import { Download, Mail, Paperclip, Phone, Printer } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { parseAnswers } from "@/lib/form-fields";
 import { formatDateTime, telHref } from "@/lib/format";
@@ -29,7 +29,7 @@ export default async function ServiceRequestsAdmin({
   };
 
   const [items, total, grouped, services] = await Promise.all([
-    prisma.serviceRequest.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    prisma.serviceRequest.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, include: { files: { orderBy: { id: "asc" } } } }),
     prisma.serviceRequest.count({ where }),
     prisma.serviceRequest.groupBy({
       by: ["status"],
@@ -143,6 +143,47 @@ export default async function ServiceRequestsAdmin({
                           </div>
                         ))}
                       </dl>
+                      {r.files.length > 0 && (
+                        <section aria-label="Attachments" className="rounded-xl border border-navy/10">
+                          <h3 className="flex items-center gap-2 border-b border-navy/5 px-4 py-2 text-sm font-bold text-navy">
+                            <Paperclip className="size-4 text-teal" aria-hidden="true" />
+                            Attachments ({r.files.length})
+                          </h3>
+                          <ul className="divide-y divide-navy/5">
+                            {r.files.map((file) => (
+                              <li key={file.id} className="flex items-center gap-3 px-4 py-2">
+                                <span className="flex h-10 w-8 shrink-0 items-end justify-center rounded-md bg-navy pb-1 text-[9px] font-bold text-aqua">
+                                  {(file.storedName.split(".").pop() ?? "").toUpperCase()}
+                                </span>
+                                <a
+                                  href={`/admin/files/${file.id}`}
+                                  target="_blank"
+                                  rel="noopener"
+                                  className="min-w-0 flex-1 hover:text-teal"
+                                >
+                                  <span className="block truncate text-sm font-semibold text-navy" dir="auto">
+                                    {file.name}
+                                  </span>
+                                  <span className="block text-xs text-navy/55">
+                                    {file.labelEn || file.labelDv} ·{" "}
+                                    {file.size >= 1024 * 1024
+                                      ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
+                                      : `${Math.max(1, Math.round(file.size / 1024))} KB`}
+                                  </span>
+                                </a>
+                                <a
+                                  href={`/admin/files/${file.id}?download`}
+                                  className="btn-outline px-2.5 py-1.5 text-xs"
+                                  aria-label={`Download ${file.name}`}
+                                >
+                                  <Download className="size-3.5" aria-hidden="true" />
+                                  Download
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
                       {r.message && (
                         <p className="whitespace-pre-line break-words rounded-xl bg-canvas p-4 text-sm text-navy" dir="auto">
                           {r.message}

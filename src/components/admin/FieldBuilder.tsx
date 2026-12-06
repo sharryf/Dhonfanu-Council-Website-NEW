@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { FIELD_TYPES, FIELD_TYPE_LABELS, MAX_FIELDS, type FieldDef, type FieldType } from "@/lib/form-fields";
+import { FIELD_TYPES, FIELD_TYPE_LABELS, MAX_FIELDS, MAX_FILES_PER_FIELD, type FieldDef, type FieldType } from "@/lib/form-fields";
 
 /** Editor for a service's request-form fields; the list is submitted as JSON in `fields`. */
 export function FieldBuilder({ initial }: { initial: FieldDef[] }) {
@@ -18,7 +18,7 @@ export function FieldBuilder({ initial }: { initial: FieldDef[] }) {
   const add = () =>
     setFields((list) => [
       ...list,
-      { id: `f${Date.now().toString(36)}`, labelEn: "", labelDv: "", type: "TEXT", required: false, helpEn: "", helpDv: "", options: "" },
+      { id: `f${Date.now().toString(36)}`, labelEn: "", labelDv: "", type: "TEXT", required: false, helpEn: "", helpDv: "", options: "", maxFiles: 1 },
     ]);
 
   return (
@@ -61,6 +61,19 @@ export function FieldBuilder({ initial }: { initial: FieldDef[] }) {
               <input className="input mt-1" dir="rtl" lang="dv" value={f.helpDv} maxLength={300} onChange={(e) => update(i, { helpDv: e.target.value })} />
             </label>
           </div>
+          {f.type === "FILE" && (
+            <label className="label">
+              Number of files allowed
+              <select className="input mt-1" value={f.maxFiles} onChange={(e) => update(i, { maxFiles: Number(e.target.value) })}>
+                {Array.from({ length: MAX_FILES_PER_FIELD }, (_, n) => (
+                  <option key={n + 1} value={n + 1}>
+                    {n + 1}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs font-normal text-navy/55">PDF, JPG or PNG, up to 5 MB each. Files are private: only signed-in staff can open them.</span>
+            </label>
+          )}
           {f.type === "SELECT" && (
             <label className="label">
               Dropdown choices, one per line: English | Dhivehi

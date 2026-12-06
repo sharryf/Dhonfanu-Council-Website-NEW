@@ -52,6 +52,7 @@ export default async function ServicePage({ params }: Props) {
     label: pick(locale, f.labelEn, f.labelDv),
     help: pick(locale, f.helpEn, f.helpDv),
     options: parseOptions(f.options).map((o) => pick(locale, o.en, o.dv)),
+    maxFiles: f.maxFiles,
   }));
 
   return (
