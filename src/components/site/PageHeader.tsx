@@ -7,6 +7,7 @@ export function PageHeader({
   crumbs = [],
   homeLabel,
   compact = false,
+  slim = false,
 }: {
   title: string;
   subtitle?: string;
@@ -14,10 +15,12 @@ export function PageHeader({
   homeLabel: string;
   /** Centred, smaller heading for long titles such as meeting names. */
   compact?: boolean;
+  /** Less padding and a smaller heading, for list pages where the content matters more than the banner. */
+  slim?: boolean;
 }) {
   return (
     <div className="navy-pattern text-white">
-      <div className="container-page py-9 sm:py-12">
+      <div className={`container-page ${slim ? "py-6 sm:py-8" : "py-9 sm:py-12"}`}>
         <nav aria-label="Breadcrumb" className="mb-3 text-xs text-aqua/90">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
@@ -42,7 +45,13 @@ export function PageHeader({
           </ol>
         </nav>
         <h1
-          className={compact ? "mx-auto max-w-2xl text-balance text-center text-2xl font-bold sm:text-3xl" : "max-w-3xl text-3xl font-bold sm:text-4xl"}
+          className={
+            compact
+              ? "mx-auto max-w-2xl text-balance text-center text-2xl font-bold sm:text-3xl"
+              : slim
+                ? "max-w-3xl text-2xl font-bold sm:text-3xl"
+                : "max-w-3xl text-3xl font-bold sm:text-4xl"
+          }
           dir="auto"
         >
           {title}

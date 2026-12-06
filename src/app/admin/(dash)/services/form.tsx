@@ -19,17 +19,52 @@ export function ServiceForm({ item, documents }: { item?: Service; documents: Do
         <Bilingual label="Description" name="description" en={item?.descriptionEn} dv={item?.descriptionDv} multiline rows={3} />
         <Grid>
           <IconSelect defaultValue={item?.icon ?? "FileText"} />
-          <TextInput label="Display order" name="order" type="number" defaultValue={item?.order ?? 10} hint="Lowest number is shown first." />
+          <TextInput
+            label="Display order"
+            name="order"
+            type="number"
+            defaultValue={item?.order ?? 10}
+            hint="Lowest number is shown first."
+          />
         </Grid>
+        <Bilingual
+          label="Filter tab on the Services page"
+          name="category"
+          en={item?.categoryEn}
+          dv={item?.categoryDv}
+          hint='For example "Land & housing". Shown as a filter tab on the Services page. Leave empty to list it under "Other services".'
+        />
+        <Checkbox
+          label="Most used"
+          name="popular"
+          defaultChecked={item?.popular ?? false}
+          hint="Also shown in the quick row at the top of the Services page."
+        />
         <Grid>
-          <Checkbox label="Active" name="active" defaultChecked={item?.active ?? true} hint="Listed on the Services page and has its own page." />
-          <Checkbox label="Quick-action pill on the home page" name="featured" defaultChecked={item?.featured ?? true} hint="Up to six are shown in the hero." />
+          <Checkbox
+            label="Active"
+            name="active"
+            defaultChecked={item?.active ?? true}
+            hint="Listed on the Services page and has its own page."
+          />
+          <Checkbox
+            label="Quick-action pill on the home page"
+            name="featured"
+            defaultChecked={item?.featured ?? true}
+            hint="Up to six are shown in the hero."
+          />
         </Grid>
       </Section>
 
       <Section title="Service page" description="Shown beside the request form so people know what to expect before they apply.">
         <Bilingual label="Fee" name="fee" en={item?.feeEn} dv={item?.feeDv} hint='For example "MVR 100" or "Free". Leave empty to hide.' />
-        <Bilingual label="Takes about" name="duration" en={item?.durationEn} dv={item?.durationDv} hint='For example "5 working days". Leave empty to hide.' />
+        <Bilingual
+          label="Takes about"
+          name="duration"
+          en={item?.durationEn}
+          dv={item?.durationDv}
+          hint='For example "5 working days". Leave empty to hide.'
+        />
         <Bilingual
           label="What you need (one item per line)"
           name="requirements"
@@ -45,12 +80,20 @@ export function ServiceForm({ item, documents }: { item?: Service; documents: Do
             <div className="grid max-h-64 gap-1.5 overflow-y-auto rounded-xl bg-canvas p-3 sm:grid-cols-2">
               {documents.map((d) => (
                 <label key={d.id} className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-white">
-                  <input type="checkbox" name="documentIds" value={d.id} defaultChecked={linked.has(d.id)} className="mt-0.5 size-4 shrink-0 accent-teal" />
+                  <input
+                    type="checkbox"
+                    name="documentIds"
+                    value={d.id}
+                    defaultChecked={linked.has(d.id)}
+                    className="mt-0.5 size-4 shrink-0 accent-teal"
+                  />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-navy" dir="auto">
                       {d.titleEn || d.titleDv}
                     </span>
-                    <span className="text-xs text-navy/50">{DOCUMENT_CATEGORY_LABELS[oneOf(DOCUMENT_CATEGORIES, d.category, "OTHER")]}</span>
+                    <span className="text-xs text-navy/50">
+                      {DOCUMENT_CATEGORY_LABELS[oneOf(DOCUMENT_CATEGORIES, d.category, "OTHER")]}
+                    </span>
                   </span>
                 </label>
               ))}

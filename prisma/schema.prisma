@@ -265,6 +265,11 @@ model Service {
   /// Related Downloads: Document ids, comma separated
   documentIds    String @default("")
 
+  /// Heading the service is listed under on the Services page (empty = "Other services")
+  categoryEn    String  @default("")
+  categoryDv    String  @default("")
+  /// Shown in the "Most used" row at the top of the Services page
+  popular       Boolean @default(false)
   featured      Boolean @default(true)
   active        Boolean @default(true)
   /// Off = the page stays up but the request form is replaced by a note

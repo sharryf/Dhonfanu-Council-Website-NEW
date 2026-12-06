@@ -211,6 +211,16 @@ const en = {
     notAccepting: "Not taking requests now",
     trackPrompt: "Already sent a request?",
     trackLink: "Track it with your reference number",
+    all: "All",
+    searchLabel: "Search services",
+    searchPlaceholder: "Search services, e.g. permit, waste, venue",
+    popular: "Most used",
+    otherServices: "Other services",
+    noResults: "No service matches your search.",
+    clearSearch: "Show all services",
+    applyOnline: "Apply online",
+    external: "Opens another website",
+    seeDetails: "See details",
   },
 
   request: {
@@ -516,6 +526,16 @@ const dv: Dict = {
     notAccepting: "މިވަގުތު ބަލައެއް ނުގަނެވޭ",
     trackPrompt: "ރިކުއެސްޓެއް ފޮނުއްވައިފިންތަ؟",
     trackLink: "ރެފަރެންސް ނަންބަރުން ހާލަތު ބައްލަވާ",
+    all: "ހުރިހާ",
+    searchLabel: "ޚިދުމަތްތަކުން ހޯދާ",
+    searchPlaceholder: "ޚިދުމަތެއް ހޯދާ، މިސާލަކަށް ހުއްދަ، ކުނި، ތަން",
+    popular: "އެންމެ ގިނައިން ބޭނުންކުރާ",
+    otherServices: "އެހެނިހެން ޚިދުމަތްތައް",
+    noResults: "ހޯދުނު ޚިދުމަތެއް ނުފެނުނު.",
+    clearSearch: "ހުރިހާ ޚިދުމަތެއް ދައްކާ",
+    applyOnline: "އޮންލައިންކޮށް އެދެވޭ",
+    external: "ބޭރު ވެބްސައިޓަކަށް ގެންދެވޭނެ",
+    seeDetails: "ތަފްސީލު ބައްލަވާ",
   },
 
   request: {
