@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { Archive, Download, History, Mail, Paperclip, Phone, Printer } from "lucide-react";
+import { Archive, Download, History, Mail, Paperclip, Phone, Printer, Search } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { parseAnswers } from "@/lib/form-fields";
 import { formatDateTime, telHref } from "@/lib/format";
 import { REQUEST_RETENTION_MONTHS as RETENTION_MONTHS, REQUEST_STATUSES, REQUEST_STATUS_LABELS, oneOf } from "@/lib/constants";
 import { ActionForm, ConfirmForm } from "@/components/admin/ActionForm";
+import { AutoSubmitSelect } from "@/components/admin/AutoSubmitSelect";
+import { ActiveFilters, ChipCount, chipClass } from "@/components/admin/filters";
 import { Select, TextArea } from "@/components/admin/fields";
 import { AdminHeader, EmptyRow, Pill } from "@/components/admin/ui";
 import { deleteServiceRequest, toggleArchiveServiceRequest, updateServiceRequest } from "../../actions";
@@ -36,16 +38,36 @@ const TONE = { NEW: "teal", IN_PROGRESS: "aqua", COMPLETED: "muted", REJECTED: "
 export default async function ServiceRequestsAdmin({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; service?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; service?: string; q?: string; page?: string }>;
 }) {
   const sp = await searchParams;
-  const status = oneOf(["ALL", "ARCHIVED", ...REQUEST_STATUSES] as const, sp.status, "NEW");
+  const status = oneOf(["OPEN", "ALL", "ARCHIVED", ...REQUEST_STATUSES] as const, sp.status, "OPEN");
   const serviceId = Number.parseInt(sp.service ?? "", 10);
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const byService = Number.isInteger(serviceId) ? { serviceId } : {};
+  const q = (sp.q ?? "").trim().slice(0, 80);
+  // Every word typed must appear in the name, phone, ID card, email, reference, service or message.
+  const search = q
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => ({
+      OR: [
+        { name: { contains: w } },
+        { phone: { contains: w } },
+        { nationalId: { contains: w } },
+        { email: { contains: w } },
+        { reference: { contains: w } },
+        { serviceTitleEn: { contains: w } },
+        { serviceTitleDv: { contains: w } },
+        { message: { contains: w } },
+      ],
+    }));
   const where = {
-    ...(status === "ARCHIVED" ? { archivedAt: { not: null } } : { archivedAt: null, ...(status === "ALL" ? {} : { status }) }),
+    ...(status === "ARCHIVED"
+      ? { archivedAt: { not: null } }
+      : { archivedAt: null, ...(status === "ALL" ? {} : status === "OPEN" ? { status: { in: ["NEW", "IN_PROGRESS"] } } : { status }) }),
     ...byService,
+    ...(search.length ? { AND: search } : {}),
   };
 
   const [items, total, grouped, archivedCount, services] = await Promise.all([
@@ -68,16 +90,26 @@ export default async function ServiceRequestsAdmin({
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const counts = new Map(grouped.map((g) => [g.status, g._count]));
   const tabs = [
-    ...REQUEST_STATUSES.map((s) => ({ key: s, label: REQUEST_STATUS_LABELS[s], count: counts.get(s) ?? 0 })),
-    { key: "ALL", label: "All", count: grouped.reduce((n, g) => n + g._count, 0) },
+    { key: "OPEN", label: "Open", count: (counts.get("NEW") ?? 0) + (counts.get("IN_PROGRESS") ?? 0) },
+    ...REQUEST_STATUSES.map((s) => ({ key: s as string, label: REQUEST_STATUS_LABELS[s], count: counts.get(s) ?? 0 })),
     { key: "ARCHIVED", label: "Archived", count: archivedCount },
+    { key: "ALL", label: "All", count: grouped.reduce((n, g) => n + g._count, 0) },
   ];
-  const query = (next: Record<string, string | number | undefined>) => {
+  const query = (next: { status?: string; page?: number }) => {
     const params = new URLSearchParams();
-    const merged = { status, service: Number.isInteger(serviceId) ? serviceId : undefined, ...next };
-    for (const [k, v] of Object.entries(merged)) if (v !== undefined) params.set(k, String(v));
-    return `/admin/requests?${params}`;
+    const merged = { status, ...next };
+    if (merged.status !== "OPEN") params.set("status", merged.status);
+    if (Number.isInteger(serviceId)) params.set("service", String(serviceId));
+    if (q) params.set("q", q);
+    if (next.page && next.page > 1) params.set("page", String(next.page));
+    return `/admin/requests${params.size ? `?${params}` : ""}`;
   };
+  const serviceName = services.find((s) => s.id === serviceId);
+  const filterParts = [
+    ...(status !== "OPEN" ? [tabs.find((t) => t.key === status)?.label ?? status] : []),
+    ...(serviceName ? [serviceName.titleEn || serviceName.titleDv] : []),
+    ...(q ? [`matching "${q}"`] : []),
+  ];
 
   return (
     <>
@@ -86,37 +118,49 @@ export default async function ServiceRequestsAdmin({
         description="Requests sent from the service pages. Applicants follow their request on the tracking page with the reference number and their phone number."
       />
 
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <nav aria-label="Filter by status" className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {tabs.map((t) => (
-            <Link
-              key={t.key}
-              href={query({ status: t.key, page: undefined })}
-              aria-current={t.key === status ? "page" : undefined}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${
-                t.key === status ? "bg-teal text-white" : "bg-white text-navy/70 ring-1 ring-navy/10 hover:bg-aqua-soft"
-              }`}
-            >
-              {t.label}
-              <span className={`rounded-full px-1.5 text-xs ${t.key === status ? "bg-white/20" : "bg-canvas"}`}>{t.count}</span>
-            </Link>
-          ))}
-        </nav>
-        <form method="get" action="/admin/requests" className="flex gap-2">
-          <input type="hidden" name="status" value={status} />
-          <select name="service" defaultValue={Number.isInteger(serviceId) ? String(serviceId) : ""} aria-label="Service" className="input py-2 lg:w-64">
-            <option value="">All services</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.titleEn || s.titleDv}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="btn-outline px-3 py-2">
-            Filter
-          </button>
-        </form>
-      </div>
+      <form method="get" action="/admin/requests" role="search" className="mb-4 flex flex-col gap-2 sm:flex-row">
+        {status !== "OPEN" && <input type="hidden" name="status" value={status} />}
+        <div className="relative flex-1 sm:max-w-xl">
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-teal" aria-hidden="true" />
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Search name, phone, ID card, reference or service"
+            aria-label="Search requests"
+            className="input ps-10"
+          />
+        </div>
+        <AutoSubmitSelect
+          name="service"
+          defaultValue={Number.isInteger(serviceId) ? String(serviceId) : ""}
+          label="Service"
+          className="sm:w-64"
+          options={[{ value: "", label: "All services" }, ...services.map((s) => ({ value: String(s.id), label: s.titleEn || s.titleDv }))]}
+        />
+        <button type="submit" className="btn-outline px-4 py-2">
+          Search
+        </button>
+      </form>
+
+      <nav
+        aria-label="Filter by status"
+        className="mb-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            href={query({ status: t.key })}
+            aria-current={t.key === status ? "page" : undefined}
+            className={chipClass(t.key === status, t.count === 0)}
+          >
+            {t.label}
+            <ChipCount on={t.key === status} n={t.count} />
+          </Link>
+        ))}
+      </nav>
+
+      <ActiveFilters total={total} noun="request" parts={filterParts} clearHref="/admin/requests" />
 
       {status === "ARCHIVED" && (
         <p className="mb-4 rounded-xl bg-aqua-soft p-3 text-sm text-navy">
@@ -126,7 +170,7 @@ export default async function ServiceRequestsAdmin({
       )}
 
       {items.length === 0 ? (
-        <EmptyRow text={status === "NEW" ? "All caught up — no new requests." : "No requests here."} />
+        <EmptyRow text={status === "OPEN" ? "All caught up — no open requests." : "No requests here."} />
       ) : (
         <ul className="grid gap-3">
           {items.map((r) => {

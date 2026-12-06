@@ -1,6 +1,6 @@
 /**
- * Retention clean-up: deletes service requests that were completed or rejected more than 12 months ago,
- * together with their uploaded documents. Run it from the project folder (the one that holds
+ * Retention clean-up: deletes service requests that were completed or rejected, and citizen messages that
+ * were resolved, more than 12 months ago, together with any uploaded documents. Run it from the project folder (the one that holds
  * private-uploads), by hand or once a day from cron:
  *
  *   npx tsx prisma/purge-requests.ts            delete
@@ -25,7 +25,8 @@ async function main() {
     where: { status: { in: ["COMPLETED", "REJECTED"] }, closedAt: { lt: cutoff } },
     include: { files: { select: { storedName: true } } },
   });
-  if (!old.length) return console.log("Nothing to delete.");
+  const oldMessages = await prisma.submission.findMany({ where: { status: "RESOLVED", resolvedAt: { lt: cutoff } } });
+  if (!old.length && !oldMessages.length) return console.log("Nothing to delete.");
 
   for (const r of old) {
     console.log(`${dryRun ? "Would delete" : "Deleting"} ${r.reference} (closed ${r.closedAt?.toISOString().slice(0, 10)}, ${r.files.length} file(s))`);
@@ -35,7 +36,11 @@ async function main() {
       if (/^[0-9a-f-]{36}\.(pdf|jpe?g|png)$/.test(f.storedName)) await unlink(path.join(FILES_DIR, f.storedName)).catch(() => {});
     }
   }
-  console.log(`${dryRun ? "Would delete" : "Deleted"} ${old.length} request(s).`);
+  for (const m of oldMessages) {
+    console.log(`${dryRun ? "Would delete" : "Deleting"} message ${m.reference} (resolved ${m.resolvedAt?.toISOString().slice(0, 10)})`);
+    if (!dryRun) await prisma.submission.delete({ where: { id: m.id } });
+  }
+  console.log(`${dryRun ? "Would delete" : "Deleted"} ${old.length} request(s) and ${oldMessages.length} message(s).`);
 }
 
 main()

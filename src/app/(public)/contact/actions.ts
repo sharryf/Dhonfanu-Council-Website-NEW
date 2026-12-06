@@ -49,6 +49,7 @@ export async function submitContact(_prev: ContactState, fd: FormData): Promise<
         subject,
         message,
         locale: await getLocale(),
+        events: { create: { kind: "RECEIVED", actor: "sender", toStatus: "NEW" } },
       },
     });
     const reference = `DC-${new Date().getFullYear()}-${String(created.id).padStart(5, "0")}`;

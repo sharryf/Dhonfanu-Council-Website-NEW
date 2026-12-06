@@ -430,13 +430,32 @@ model Submission {
   service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
 
   locale     String    @default("dv")
-  /// NEW | RESOLVED
+  /// NEW | IN_PROGRESS | RESOLVED
   status     String    @default("NEW")
   adminNote  String    @default("")
   resolvedAt DateTime?
+  /// Set when staff tuck a resolved message away
+  archivedAt DateTime?
   createdAt  DateTime  @default(now())
+  events     SubmissionEvent[]
 
   @@index([status, createdAt])
+}
+
+/// Audit trail of a citizen message: what happened, when, and which staff member did it
+model SubmissionEvent {
+  id           Int        @id @default(autoincrement())
+  submissionId Int
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  /// RECEIVED | STATUS | STAFF_NOTE | ARCHIVED | RESTORED
+  kind         String
+  fromStatus   String     @default("")
+  toStatus     String     @default("")
+  /// Staff username, or "sender" for the person who wrote the message
+  actor        String     @default("")
+  createdAt    DateTime   @default(now())
+
+  @@index([submissionId])
 }
 
 /// Audit trail of a service request: what happened, when, and which staff member did it

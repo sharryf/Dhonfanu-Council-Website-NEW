@@ -18,6 +18,7 @@ import {
   PAGE_KEYS,
   PHOTO_KEYS,
   REQUEST_STATUSES,
+  SUBMISSION_STATUSES,
   oneOf,
 } from "@/lib/constants";
 import { ICON_NAMES } from "@/components/Icon";
@@ -1019,19 +1020,30 @@ export async function deleteServiceRequest(fd: FormData) {
 // --- citizen submissions inbox ----------------------------------------------
 
 export async function updateSubmission(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const id = idOf(fd);
   if (!id) return fail("Unknown message.");
   try {
-    const status = oneOf(["NEW", "RESOLVED"] as const, str(fd, "status"), "NEW");
+    const status = oneOf(SUBMISSION_STATUSES, str(fd, "status"), "NEW");
     const existing = await prisma.submission.findUnique({ where: { id } });
     if (!existing) return fail("This message no longer exists.");
+    const adminNote = str(fd, "adminNote", 2000);
+    const resolved = status === "RESOLVED";
+    const event = (kind: string, extra: { fromStatus?: string; toStatus?: string } = {}) => ({ kind, actor: admin.username, ...extra });
+    const events = [
+      ...(status !== existing.status ? [event("STATUS", { fromStatus: existing.status, toStatus: status })] : []),
+      ...(adminNote !== existing.adminNote ? [event("STAFF_NOTE")] : []),
+      ...(existing.archivedAt && !resolved ? [event("RESTORED")] : []),
+    ];
     await prisma.submission.update({
       where: { id },
       data: {
         status,
-        adminNote: str(fd, "adminNote", 2000),
-        resolvedAt: status === "RESOLVED" ? (existing.resolvedAt ?? new Date()) : null,
+        adminNote,
+        resolvedAt: resolved ? (existing.resolvedAt ?? new Date()) : null,
+        // Reopening a message brings it back out of the archive.
+        archivedAt: resolved ? existing.archivedAt : null,
+        events: { create: events },
       },
     });
   } catch (err) {
@@ -1039,6 +1051,23 @@ export async function updateSubmission(_prev: FormState, fd: FormData): Promise<
   }
   refresh();
   return done("Updated.");
+}
+
+/** Archive or restore a message. Only resolved messages can be archived. */
+export async function toggleArchiveSubmission(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = idOf(fd);
+  const existing = id ? await prisma.submission.findUnique({ where: { id } }) : null;
+  if (existing && (existing.archivedAt || existing.status === "RESOLVED")) {
+    await prisma.submission.update({
+      where: { id: existing.id },
+      data: {
+        archivedAt: existing.archivedAt ? null : new Date(),
+        events: { create: { kind: existing.archivedAt ? "RESTORED" : "ARCHIVED", actor: admin.username } },
+      },
+    });
+  }
+  refresh();
 }
 
 export async function deleteSubmission(fd: FormData) {

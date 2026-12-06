@@ -34,6 +34,11 @@ export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
 };
 
 /** Contact form messages. Service requests have their own table and pages (ServiceRequest). */
+export const SUBMISSION_STATUSES = ["NEW", "IN_PROGRESS", "RESOLVED"] as const;
+export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+export const SUBMISSION_STATUS_LABELS: Record<SubmissionStatus, string> = { NEW: "New", IN_PROGRESS: "In progress", RESOLVED: "Resolved" };
+/** An unresolved message older than this many days is flagged as waiting too long in the Citizen inbox. */
+export const SUBMISSION_WAITING_DAYS = 7;
 export const SUBMISSION_TYPES = ["INQUIRY", "COMPLAINT", "FEEDBACK"] as const;
 export type SubmissionType = (typeof SUBMISSION_TYPES)[number];
 export const SUBMISSION_TYPE_LABELS: Record<SubmissionType, string> = {
