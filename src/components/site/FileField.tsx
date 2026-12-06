@@ -2,12 +2,13 @@
 
 import { useRef, useState } from "react";
 import { Check, FileUp, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { RequiredMark } from "@/components/site/RequiredMark";
 import type { Dict } from "@/lib/i18n";
 import type { FormField } from "@/components/site/CustomField";
 
 export type FileLabels = Pick<
   Dict["request"],
-  | "optional"
+  | "requiredWord"
   | "fileChoose"
   | "fileDrag"
   | "fileHint"
@@ -107,7 +108,7 @@ export function FileField({ field: f, labels }: { field: FormField; labels: File
     <div data-uploading={items.some((i) => i.status === "uploading") || undefined}>
       <input type="hidden" name={`f_${f.id}`} value={JSON.stringify(done.map((i) => ({ t: i.token, n: i.name })))} />
       <span id={`${id}-label`} className="label">
-        {f.label} {!f.required && <span className="font-normal text-navy/45">({labels.optional})</span>}
+        {f.label} {f.required && <RequiredMark word={labels.requiredWord} />}
       </span>
 
       <ul className="grid gap-2" aria-labelledby={`${id}-label`}>

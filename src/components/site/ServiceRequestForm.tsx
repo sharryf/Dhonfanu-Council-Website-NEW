@@ -1,5 +1,6 @@
 "use client";
 
+import { RequiredMark } from "@/components/site/RequiredMark";
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { CircleCheck, Copy, Send, TriangleAlert } from "lucide-react";
@@ -46,7 +47,7 @@ export function ServiceRequestForm({
     closed: t.errorClosed,
     generic: t.errorGeneric,
   };
-  const optional = <span className="font-normal text-navy/45">({t.optional})</span>;
+  const star = <RequiredMark word={t.requiredWord} />;
 
   if (state?.ok && state !== dismissed && state.reference) {
     const reference = state.reference;
@@ -108,38 +109,64 @@ export function ServiceRequestForm({
         </p>
       )}
 
+      <p className="text-xs text-navy/60">
+        <span aria-hidden="true" className="font-bold text-danger">
+          *
+        </span>{" "}
+        {t.requiredNote}
+      </p>
+
       <fieldset className="grid gap-5">
         <legend className="mb-3 text-sm font-semibold text-navy/60">{t.yourDetails}</legend>
         <div className="grid gap-5 sm:grid-cols-2">
           <div className={askNationalId ? "" : "sm:col-span-2"}>
             <label htmlFor="sr-name" className="label">
-              {t.name}
+              {t.name} {star}
             </label>
             <input id="sr-name" name="name" required minLength={2} maxLength={100} autoComplete="name" dir="auto" className="input" />
           </div>
           {askNationalId && (
             <div>
               <label htmlFor="sr-nid" className="label">
-                {t.nationalId}
+                {t.nationalId} {star}
               </label>
-              <input id="sr-nid" name="nationalId" required minLength={4} maxLength={20} dir="ltr" placeholder="A123456" className="input uppercase" />
+              <input
+                id="sr-nid"
+                name="nationalId"
+                required
+                minLength={4}
+                maxLength={20}
+                dir="ltr"
+                placeholder="A123456"
+                className="input uppercase"
+              />
             </div>
           )}
           <div>
             <label htmlFor="sr-phone" className="label">
-              {t.phone}
+              {t.phone} {star}
             </label>
-            <input id="sr-phone" name="phone" type="tel" inputMode="tel" required maxLength={30} autoComplete="tel" dir="ltr" className="input" />
+            <input
+              id="sr-phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              required
+              maxLength={30}
+              autoComplete="tel"
+              dir="ltr"
+              className="input"
+            />
           </div>
           <div>
             <label htmlFor="sr-email" className="label">
-              {t.email} {optional}
+              {t.email}
             </label>
             <input id="sr-email" name="email" type="email" maxLength={120} autoComplete="email" dir="ltr" className="input" />
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="sr-address" className="label">
-              {t.address} {optional}
+              {t.address}
             </label>
             <input id="sr-address" name="address" maxLength={200} autoComplete="street-address" dir="auto" className="input" />
           </div>
@@ -160,14 +187,16 @@ export function ServiceRequestForm({
 
       <div>
         <label htmlFor="sr-message" className="label">
-          {t.message} {optional}
+          {t.message}
         </label>
         <textarea id="sr-message" name="message" maxLength={4000} rows={4} dir="auto" className="input resize-y" />
       </div>
 
       <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-canvas px-4 py-3 text-sm font-semibold text-navy">
         <input type="checkbox" name="consent" required className="mt-0.5 size-4 shrink-0 accent-teal" />
-        {t.consent}
+        <span>
+          {t.consent} {star}
+        </span>
       </label>
 
       {/* Honeypot — hidden from people, tempting for bots. */}
