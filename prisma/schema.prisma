@@ -359,15 +359,18 @@ model ServiceRequest {
   locale     String @default("dv")
 
   /// NEW | IN_PROGRESS | COMPLETED | REJECTED
-  status     String        @default("NEW")
+  status     String         @default("NEW")
   /// Shown to the applicant on the tracking page
-  publicNote String        @default("")
+  publicNote String         @default("")
   /// Staff only
-  adminNote  String        @default("")
+  adminNote  String         @default("")
   startedAt  DateTime?
   closedAt   DateTime?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  /// Set when staff tuck the request away; it leaves the working tabs but stays trackable
+  archivedAt DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  events     RequestEvent[]
   files      RequestFile[]
 
   @@index([status, createdAt])
@@ -419,4 +422,22 @@ model Submission {
   createdAt  DateTime  @default(now())
 
   @@index([status, createdAt])
+}
+
+/// Audit trail of a service request: what happened, when, and which staff member did it
+model RequestEvent {
+  id         Int            @id @default(autoincrement())
+  requestId  Int
+  request    ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// SUBMITTED | STATUS | PUBLIC_NOTE | STAFF_NOTE | ARCHIVED | RESTORED
+  kind       String
+  fromStatus String         @default("")
+  toStatus   String         @default("")
+  /// Text of a note shown to the applicant (staff notes are not copied here)
+  note       String         @default("")
+  /// Staff username, or "applicant" for the person who sent the request
+  actor      String         @default("")
+  createdAt  DateTime       @default(now())
+
+  @@index([requestId])
 }

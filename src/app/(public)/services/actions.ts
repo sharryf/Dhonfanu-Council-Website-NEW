@@ -91,6 +91,7 @@ export async function submitServiceRequest(_prev: RequestState, fd: FormData): P
         message,
         answers: JSON.stringify(answers),
         locale: await getLocale(),
+        events: { create: { kind: "SUBMITTED", actor: "applicant", toStatus: "NEW" } },
       },
     });
 

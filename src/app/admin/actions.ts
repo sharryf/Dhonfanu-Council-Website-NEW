@@ -906,7 +906,7 @@ export async function deleteFacility(fd: FormData) {
 // --- service requests --------------------------------------------------------
 
 export async function updateServiceRequest(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const id = idOf(fd);
   if (!id) return fail("Unknown request.");
   try {
@@ -915,15 +915,31 @@ export async function updateServiceRequest(_prev: FormState, fd: FormData): Prom
     const status = oneOf(REQUEST_STATUSES, str(fd, "status"), "NEW");
     const closed = status === "COMPLETED" || status === "REJECTED";
     const now = new Date();
+    const publicNote = str(fd, "publicNote", 1000);
+    const adminNote = str(fd, "adminNote", 2000);
+    const event = (kind: string, extra: { fromStatus?: string; toStatus?: string; note?: string } = {}) => ({
+      kind,
+      actor: admin.username,
+      ...extra,
+    });
+    const events = [
+      ...(status !== existing.status ? [event("STATUS", { fromStatus: existing.status, toStatus: status })] : []),
+      ...(publicNote !== existing.publicNote ? [event("PUBLIC_NOTE", { note: publicNote })] : []),
+      ...(adminNote !== existing.adminNote ? [event("STAFF_NOTE")] : []),
+      ...(existing.archivedAt && !closed ? [event("RESTORED")] : []),
+    ];
     await prisma.serviceRequest.update({
       where: { id },
       data: {
         status,
-        publicNote: str(fd, "publicNote", 1000),
-        adminNote: str(fd, "adminNote", 2000),
+        publicNote,
+        adminNote,
+        events: { create: events },
         // The dates on the applicant's tracking page: when work started, and when it ended.
         startedAt: status === "NEW" ? null : (existing.startedAt ?? (status === "IN_PROGRESS" ? now : null)),
         closedAt: closed ? (existing.status === status ? existing.closedAt : now) : null,
+        // Reopening a request brings it back out of the archive.
+        archivedAt: closed ? existing.archivedAt : null,
       },
     });
   } catch (err) {
@@ -931,6 +947,23 @@ export async function updateServiceRequest(_prev: FormState, fd: FormData): Prom
   }
   refresh();
   return done("Updated.");
+}
+
+/** Archive or restore a request. Only finished requests (completed or rejected) can be archived. */
+export async function toggleArchiveServiceRequest(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = idOf(fd);
+  const existing = id ? await prisma.serviceRequest.findUnique({ where: { id } }) : null;
+  if (existing && (existing.archivedAt || existing.status === "COMPLETED" || existing.status === "REJECTED")) {
+    await prisma.serviceRequest.update({
+      where: { id: existing.id },
+      data: {
+        archivedAt: existing.archivedAt ? null : new Date(),
+        events: { create: { kind: existing.archivedAt ? "RESTORED" : "ARCHIVED", actor: admin.username } },
+      },
+    });
+  }
+  refresh();
 }
 
 export async function deleteServiceRequest(fd: FormData) {

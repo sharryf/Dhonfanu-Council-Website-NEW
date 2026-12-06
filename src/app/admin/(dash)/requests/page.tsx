@@ -1,17 +1,36 @@
 import Link from "next/link";
-import { Download, Mail, Paperclip, Phone, Printer } from "lucide-react";
+import { Archive, Download, History, Mail, Paperclip, Phone, Printer } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { parseAnswers } from "@/lib/form-fields";
 import { formatDateTime, telHref } from "@/lib/format";
-import { REQUEST_STATUSES, REQUEST_STATUS_LABELS, oneOf } from "@/lib/constants";
+import { REQUEST_RETENTION_MONTHS as RETENTION_MONTHS, REQUEST_STATUSES, REQUEST_STATUS_LABELS, oneOf } from "@/lib/constants";
 import { ActionForm, ConfirmForm } from "@/components/admin/ActionForm";
 import { Select, TextArea } from "@/components/admin/fields";
 import { AdminHeader, EmptyRow, Pill } from "@/components/admin/ui";
-import { deleteServiceRequest, updateServiceRequest } from "../../actions";
+import { deleteServiceRequest, toggleArchiveServiceRequest, updateServiceRequest } from "../../actions";
 
 export const metadata = { title: "Service requests" };
 
 const PAGE_SIZE = 20;
+const label = (s: string) => REQUEST_STATUS_LABELS[s as keyof typeof REQUEST_STATUS_LABELS] ?? s;
+function eventText(e: { kind: string; fromStatus: string; toStatus: string }) {
+  switch (e.kind) {
+    case "SUBMITTED":
+      return "Request sent";
+    case "STATUS":
+      return `Status changed: ${label(e.fromStatus)} → ${label(e.toStatus)}`;
+    case "PUBLIC_NOTE":
+      return "Note shown to the applicant changed";
+    case "STAFF_NOTE":
+      return "Staff note edited";
+    case "ARCHIVED":
+      return "Archived";
+    case "RESTORED":
+      return "Restored from archive";
+    default:
+      return e.kind;
+  }
+}
 const TONE = { NEW: "teal", IN_PROGRESS: "aqua", COMPLETED: "muted", REJECTED: "navy" } as const;
 
 export default async function ServiceRequestsAdmin({
@@ -20,22 +39,30 @@ export default async function ServiceRequestsAdmin({
   searchParams: Promise<{ status?: string; service?: string; page?: string }>;
 }) {
   const sp = await searchParams;
-  const status = oneOf(["ALL", ...REQUEST_STATUSES] as const, sp.status, "NEW");
+  const status = oneOf(["ALL", "ARCHIVED", ...REQUEST_STATUSES] as const, sp.status, "NEW");
   const serviceId = Number.parseInt(sp.service ?? "", 10);
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+  const byService = Number.isInteger(serviceId) ? { serviceId } : {};
   const where = {
-    ...(status === "ALL" ? {} : { status }),
-    ...(Number.isInteger(serviceId) ? { serviceId } : {}),
+    ...(status === "ARCHIVED" ? { archivedAt: { not: null } } : { archivedAt: null, ...(status === "ALL" ? {} : { status }) }),
+    ...byService,
   };
 
-  const [items, total, grouped, services] = await Promise.all([
-    prisma.serviceRequest.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, include: { files: { orderBy: { id: "asc" } } } }),
+  const [items, total, grouped, archivedCount, services] = await Promise.all([
+    prisma.serviceRequest.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: { files: { orderBy: { id: "asc" } }, events: { orderBy: [{ createdAt: "desc" }, { id: "desc" }] } },
+    }),
     prisma.serviceRequest.count({ where }),
     prisma.serviceRequest.groupBy({
       by: ["status"],
-      where: Number.isInteger(serviceId) ? { serviceId } : undefined,
+      where: { archivedAt: null, ...byService },
       _count: true,
     }),
+    prisma.serviceRequest.count({ where: { archivedAt: { not: null }, ...byService } }),
     prisma.service.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }], select: { id: true, titleEn: true, titleDv: true } }),
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -43,6 +70,7 @@ export default async function ServiceRequestsAdmin({
   const tabs = [
     ...REQUEST_STATUSES.map((s) => ({ key: s, label: REQUEST_STATUS_LABELS[s], count: counts.get(s) ?? 0 })),
     { key: "ALL", label: "All", count: grouped.reduce((n, g) => n + g._count, 0) },
+    { key: "ARCHIVED", label: "Archived", count: archivedCount },
   ];
   const query = (next: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
@@ -89,6 +117,13 @@ export default async function ServiceRequestsAdmin({
           </button>
         </form>
       </div>
+
+      {status === "ARCHIVED" && (
+        <p className="mb-4 rounded-xl bg-aqua-soft p-3 text-sm text-navy">
+          Archived requests stay available to applicants on the tracking page. Finished requests are deleted automatically{" "}
+          {RETENTION_MONTHS} months after they were completed or rejected, together with their documents.
+        </p>
+      )}
 
       {items.length === 0 ? (
         <EmptyRow text={status === "NEW" ? "All caught up — no new requests." : "No requests here."} />
@@ -204,6 +239,30 @@ export default async function ServiceRequestsAdmin({
                           </a>
                         )}
                       </p>
+                      <section aria-label="History" className="rounded-xl border border-navy/10">
+                        <h3 className="flex items-center gap-2 border-b border-navy/5 px-4 py-2 text-sm font-bold text-navy">
+                          <History className="size-4 text-teal" aria-hidden="true" />
+                          History
+                        </h3>
+                        <ol className="divide-y divide-navy/5 text-sm">
+                          {r.events.map((e) => (
+                            <li key={e.id} className="px-4 py-2">
+                              <p className="font-semibold text-navy">{eventText(e)}</p>
+                              {e.note && (
+                                <p className="mt-0.5 whitespace-pre-line break-words text-navy/70" dir="auto">
+                                  {e.note}
+                                </p>
+                              )}
+                              <p className="text-xs text-navy/55">
+                                {formatDateTime(e.createdAt, "en")} · {e.actor === "applicant" ? "Applicant" : e.actor || "Staff"}
+                              </p>
+                            </li>
+                          ))}
+                          {r.events.length === 0 && (
+                            <li className="px-4 py-2 text-navy/55">No history recorded (sent before history was added).</li>
+                          )}
+                        </ol>
+                      </section>
                       <p className="text-xs text-navy/55">
                         Received {formatDateTime(r.createdAt, "en")}
                         {r.startedAt && ` · started ${formatDateTime(r.startedAt, "en")}`}
@@ -233,7 +292,21 @@ export default async function ServiceRequestsAdmin({
                         />
                         <TextArea label="Staff note (not public)" name="adminNote" defaultValue={r.adminNote} rows={2} />
                       </ActionForm>
-                      <ConfirmForm action={deleteServiceRequest} id={r.id} confirmText="Delete this request permanently?" label="Delete request" />
+                      {(r.archivedAt || st === "COMPLETED" || st === "REJECTED") && (
+                        <form action={toggleArchiveServiceRequest}>
+                          <input type="hidden" name="id" value={r.id} />
+                          <button type="submit" className="btn-outline w-full">
+                            <Archive className="size-4" aria-hidden="true" />
+                            {r.archivedAt ? "Restore from archive" : "Archive"}
+                          </button>
+                        </form>
+                      )}
+                      <ConfirmForm
+                        action={deleteServiceRequest}
+                        id={r.id}
+                        confirmText="Delete this request and its attached documents permanently?"
+                        label="Delete request"
+                      />
                     </div>
                   </div>
                 </details>

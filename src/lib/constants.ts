@@ -43,7 +43,9 @@ export const SUBMISSION_TYPE_LABELS: Record<SubmissionType, string> = {
 };
 
 /** Where a service request is, in order. REJECTED is the other way a request can end. */
-export const REQUEST_STATUSES = ["NEW", "IN_PROGRESS", "COMPLETED", "REJECTED"] as const;
+/** Completed or rejected requests are deleted this many months after they were closed (see prisma/purge-requests.ts). */
+export const REQUEST_RETENTION_MONTHS = 12;
+export const REQUEST_STATUSES =["NEW", "IN_PROGRESS", "COMPLETED", "REJECTED"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   NEW: "New",

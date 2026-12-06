@@ -9,6 +9,7 @@
  * 2. The single image of the introduction and history blocks becomes the first photo of their slideshow.
  * 3. Service requests sent through the old Contact form move from the Citizen inbox to Service requests,
  *    keeping their reference numbers.
+ * 4. Service requests that have no history yet get a "Request sent" entry, dated when they arrived.
  */
 import { PrismaClient } from "@prisma/client";
 
@@ -62,6 +63,13 @@ async function main() {
     console.log(`Request ${m.reference} moved to Service requests.`);
     moved += 1;
   }
+
+  const bare = await prisma.serviceRequest.findMany({ where: { events: { none: {} } }, select: { id: true, createdAt: true } });
+  for (const r of bare) {
+    await prisma.requestEvent.create({ data: { requestId: r.id, kind: "SUBMITTED", actor: "applicant", toStatus: "NEW", createdAt: r.createdAt } });
+  }
+  if (bare.length) console.log(`Added a first history entry to ${bare.length} request(s).`);
+  moved += bare.length;
 
   if (!moved) console.log("Nothing needed changing.");
 }
