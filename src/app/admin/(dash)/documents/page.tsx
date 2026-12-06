@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Pin } from "lucide-react";
+import { FileText, Pin, Search } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { formatBytes, formatDate } from "@/lib/format";
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, MAX_PINNED_DOCUMENTS, oneOf } from "@/lib/constants";
@@ -9,17 +9,38 @@ import { deleteDocument, togglePinDocument } from "../../actions";
 
 export const metadata = { title: "Downloads" };
 
+function link(category: string, q: string) {
+  const params = new URLSearchParams();
+  if (category !== "ALL") params.set("category", category);
+  if (q) params.set("q", q);
+  return `/admin/documents${params.size ? `?${params}` : ""}`;
+}
+
 export default async function DocumentsAdmin({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; deleted?: string; category?: string }>;
+  searchParams: Promise<{ saved?: string; deleted?: string; category?: string; q?: string }>;
 }) {
   const sp = await searchParams;
   const category = oneOf(["ALL", ...DOCUMENT_CATEGORIES] as const, sp.category, "ALL");
+  const q = (sp.q ?? "").trim().slice(0, 80);
+  // Every word typed must appear in the title, description, keywords, file name or year.
+  const words = q.split(/\s+/).filter(Boolean);
+  const search = words.map((w) => ({
+    OR: [
+      { titleEn: { contains: w } },
+      { titleDv: { contains: w } },
+      { descriptionEn: { contains: w } },
+      { descriptionDv: { contains: w } },
+      { keywords: { contains: w } },
+      { fileName: { contains: w } },
+      ...(/^\d{4}$/.test(w) ? [{ year: Number(w) }] : []),
+    ],
+  }));
   const [items, grouped, pinnedCount] = await Promise.all([
     // Latest upload first
     prisma.document.findMany({
-      where: category === "ALL" ? undefined : { category },
+      where: { ...(category === "ALL" ? {} : { category }), ...(search.length ? { AND: search } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
     prisma.document.groupBy({ by: ["category"], _count: true }),
@@ -41,6 +62,29 @@ export default async function DocumentsAdmin({
       />
       <Flash {...sp} />
 
+      <form method="get" action="/admin/documents" role="search" className="mb-4 flex max-w-xl gap-2">
+        {category !== "ALL" && <input type="hidden" name="category" value={category} />}
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-teal" aria-hidden="true" />
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Search by title, keyword, file name or year"
+            aria-label="Search documents"
+            className="input ps-10"
+          />
+        </div>
+        <button type="submit" className="btn-outline px-4 py-2">
+          Search
+        </button>
+        {q && (
+          <Link href={link(category, "")} className="btn-ghost px-3 py-2">
+            Clear
+          </Link>
+        )}
+      </form>
+
       <nav
         aria-label="Filter by category"
         className="mb-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -48,7 +92,7 @@ export default async function DocumentsAdmin({
         {tabs.map((t) => (
           <Link
             key={t.key}
-            href={t.key === "ALL" ? "/admin/documents" : `/admin/documents?category=${t.key}`}
+            href={link(t.key, q)}
             aria-current={t.key === category ? "page" : undefined}
             className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${
               t.key === category ? "bg-teal text-white" : "bg-white text-navy/70 ring-1 ring-navy/10 hover:bg-aqua-soft"
@@ -69,7 +113,9 @@ export default async function DocumentsAdmin({
       )}
 
       {items.length === 0 ? (
-        <EmptyRow text={category === "ALL" ? "No documents uploaded yet." : "No documents in this category yet."} />
+        <EmptyRow
+          text={q ? `No documents match "${q}".` : category === "ALL" ? "No documents uploaded yet." : "No documents in this category yet."}
+        />
       ) : (
         <ul className="grid gap-2">
           {items.map((d) => (
