@@ -115,6 +115,7 @@ async function main() {
   await prisma.pastTerm.deleteMany();
   await prisma.document.deleteMany();
   await prisma.service.deleteMany();
+  await prisma.serviceCategory.deleteMany();
   await prisma.pageContent.deleteMany();
   await prisma.islandStat.deleteMany();
   await prisma.facility.deleteMany();
@@ -620,6 +621,25 @@ async function main() {
 
   // Fee, time, what to bring, related forms and request questions for each service page
   await applyServiceDetails(prisma, docIdsByFile);
+
+  // Service categories (the filter tabs on the Services page) and the "Most used" picks
+  const cats = await Promise.all(
+    [
+      ["General", "ޢާއްމު"],
+      ["Permits & Land", "ހުއްދަ އާއި ބިމް"],
+      ["Community", "ޖަމާޢަތް"],
+    ].map(([nameEn, nameDv], i) => prisma.serviceCategory.create({ data: { nameEn, nameDv, order: i + 1 } })),
+  );
+  const assign: [string, number, boolean][] = [
+    ["Request for Information", 0, true],
+    ["Permits & Registrations", 1, true],
+    ["Waste Collection", 2, true],
+    ["Land & Housing", 1, false],
+    ["Venue Booking", 2, false],
+  ];
+  for (const [titleEn, c, popular] of assign) {
+    await prisma.service.updateMany({ where: { titleEn }, data: { categoryId: cats[c].id, popular } });
+  }
 
   // A few sample citizen messages so the inbox is not empty in the demo
   const samples = [
