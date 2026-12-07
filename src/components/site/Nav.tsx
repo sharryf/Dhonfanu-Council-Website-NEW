@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 
-export type NavItem = { href: string; label: string };
+/** highlight: shown as a glass pill so the main call to action stands out. */
+export type NavItem = { href: string; label: string; highlight?: boolean };
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -24,7 +25,11 @@ export function DesktopNav({ items }: { items: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${
-              active ? "bg-teal text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+              active
+                ? "bg-teal text-white"
+                : item.highlight
+                  ? "bg-white/15 text-white ring-1 ring-white/40 hover:bg-white/25"
+                  : "text-white/80 hover:bg-white/10 hover:text-white"
             }`}
           >
             {item.label}
@@ -68,7 +73,11 @@ export function MobileNav({ items, menuLabel, closeLabel }: { items: NavItem[]; 
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
                     className={`block rounded-xl px-4 py-3 text-base font-semibold ${
-                      active ? "bg-teal text-white" : "text-white/85 hover:bg-white/10"
+                      active
+                        ? "bg-teal text-white"
+                        : item.highlight
+                          ? "bg-white/15 text-white ring-1 ring-white/40"
+                          : "text-white/85 hover:bg-white/10"
                     }`}
                   >
                     {item.label}

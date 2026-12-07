@@ -14,8 +14,7 @@ import { AnnouncementItem, EmptyState, NewsCard, SectionHeading } from "@/compon
 export default async function HomePage() {
   const { locale, t, site } = await getContext();
 
-  const [services, stats, announcements, news, documents, intro, hanifaru, meetings, newsCats, introPhoto] = await Promise.all([
-    prisma.service.findMany({ where: { active: true, featured: true }, orderBy: [{ order: "asc" }, { id: "asc" }], take: 6 }),
+  const [stats, announcements, news, documents, intro, hanifaru, meetings, newsCats, introPhoto] = await Promise.all([
     prisma.islandStat.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }], take: 4 }),
     prisma.announcement.findMany({ where: { published: true }, orderBy: [{ publishDate: "desc" }, { id: "desc" }], take: 5 }),
     prisma.news.findMany({ where: { published: true }, orderBy: [{ featured: "desc" }, { publishedAt: "desc" }], take: 4 }),
@@ -41,7 +40,7 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-navy text-white">
+      <section className="relative isolate flex min-h-[26rem] flex-col overflow-hidden bg-navy text-white sm:min-h-[30rem] lg:min-h-[33rem]">
         <img
           src={site.heroImageUrl || "/images/hero.svg"}
           alt=""
@@ -57,8 +56,7 @@ export default async function HomePage() {
           />
         )}
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-navy/85 via-navy/70 to-navy/90" />
-        <div className="container-page pb-24 pt-14 sm:pb-28 sm:pt-20">
-          <p className="badge-aqua mb-4">{t.atoll}</p>
+        <div className="container-page mt-auto pb-24 pt-14 sm:pb-28 sm:pt-20">
           <h1 className="max-w-3xl text-4xl font-extrabold leading-tight sm:text-5xl" dir="auto">
             {heroTitle}
           </h1>
@@ -67,37 +65,18 @@ export default async function HomePage() {
               {heroSubtitle}
             </p>
           )}
-          <div className="mt-8 max-w-2xl">
-            <SearchForm placeholder={t.common.searchPlaceholder} buttonLabel={t.common.search} />
-          </div>
-
-          {services.length > 0 && (
-            <div className="mt-7">
-              <p className="mb-2.5 text-xs font-bold uppercase tracking-widest text-aqua">{t.home.eServices}</p>
-              <ul className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                {services.map((s) => (
-                  <li key={s.id}>
-                    <Link
-                      href={`/services/${s.id}`}
-                      className="flex h-full w-full items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-2.5 text-sm sm:inline-flex sm:w-auto sm:rounded-full sm:px-4 sm:py-2 font-semibold text-white ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-teal hover:ring-teal"
-                    >
-                      <Icon name={s.icon} className="size-4 text-aqua" />
-                      <span dir="auto">{pick(locale, s.titleEn, s.titleDv)}</span>
-                    </Link>
-                  </li>
-                ))}
-                <li className="col-span-2 sm:col-auto">
-                  <Link
-                    href="/services"
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-aqua hover:text-white"
-                  >
-                    {t.home.allServices}
-                    <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
-                  </Link>
-                </li>
-              </ul>
+          <div className="mt-8 flex max-w-3xl flex-col-reverse gap-3 sm:flex-row-reverse sm:items-stretch">
+            <Link
+              href="/services"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-white/15 px-6 py-3.5 text-base font-semibold text-white ring-1 ring-white/40 backdrop-blur-md transition-colors hover:bg-white/25"
+            >
+              {t.home.eServices}
+              <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
+            </Link>
+            <div className="min-w-0 flex-1">
+              <SearchForm placeholder={t.common.searchPlaceholder} buttonLabel={t.common.search} />
             </div>
-          )}
+          </div>
         </div>
       </section>
 
