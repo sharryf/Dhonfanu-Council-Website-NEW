@@ -824,6 +824,12 @@ export async function savePageContent(_prev: FormState, fd: FormData): Promise<F
       ...(image ? { imageUrl: image === "removed" ? "" : image.url } : {}),
     };
     await prisma.pageContent.upsert({ where: { key }, update: data, create: { key, ...data } });
+    if (key === "about.hanifaru") {
+      // The small label above the heading is kept in its own row.
+      const badge = { titleEn: str(fd, "badgeEn", 80), titleDv: str(fd, "badgeDv", 80) };
+      const bkey = "about.hanifaru.badge";
+      await prisma.pageContent.upsert({ where: { key: bkey }, update: badge, create: { key: bkey, ...badge } });
+    }
     if (image) await removeUpload(existing?.imageUrl);
   } catch (err) {
     return fail(errorMessage(err));

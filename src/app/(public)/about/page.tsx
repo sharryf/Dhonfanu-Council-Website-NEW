@@ -18,10 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AboutPage() {
   const { locale, t, site } = await getContext();
-  const [intro, history, hanifaru, stats, facilities, photos] = await Promise.all([
+  const [intro, history, hanifaru, badge, stats, facilities, photos] = await Promise.all([
     getPageContent("about.intro"),
     getPageContent("about.history"),
     getPageContent("about.hanifaru"),
+    getPageContent("about.hanifaru.badge"),
     prisma.islandStat.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] }),
     prisma.facility.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] }),
     prisma.pagePhoto.findMany({ where: { pageKey: { in: ["about.intro", "about.history"] } }, orderBy: [{ order: "asc" }, { id: "asc" }] }),
@@ -73,7 +74,7 @@ export default async function AboutPage() {
         <section className="navy-pattern mt-12 text-white">
           <div className="container-page grid items-center gap-8 py-12 lg:grid-cols-2 lg:py-16">
             <div>
-              <p className="badge-aqua mb-3">{t.about.unesco}</p>
+              <p className="badge-aqua mb-3">{pick(locale, badge?.titleEn, badge?.titleDv) || t.about.unesco}</p>
               <h2 className="text-2xl font-bold sm:text-3xl" dir="auto">
                 {pick(locale, hanifaru.titleEn, hanifaru.titleDv)}
               </h2>

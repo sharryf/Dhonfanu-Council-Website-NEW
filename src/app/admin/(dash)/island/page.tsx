@@ -60,6 +60,15 @@ export default async function IslandAdmin() {
                 <div className="border-t border-navy/5 p-5">
                   <ActionForm action={savePageContent} inline className="grid gap-5" submitLabel="Save text">
                     <input type="hidden" name="key" value={def.key} />
+                    {def.key === "about.hanifaru" && (
+                      <Bilingual
+                        label="Label above the heading (the small pill)"
+                        name="badge"
+                        en={byKey.get("about.hanifaru.badge")?.titleEn}
+                        dv={byKey.get("about.hanifaru.badge")?.titleDv}
+                        hint="Leave empty to show the standard “UNESCO Biosphere Reserve”."
+                      />
+                    )}
                     <Bilingual label="Heading" name="title" en={c?.titleEn} dv={c?.titleDv} />
                     <Bilingual label="Text" name="body" en={c?.bodyEn} dv={c?.bodyDv} multiline rows={7} />
                     {def.hasImage && <FileInput label="Image" name="image" kind="image" currentUrl={c?.imageUrl} fallbackUrl={FALLBACK_IMAGE[def.key]} />}

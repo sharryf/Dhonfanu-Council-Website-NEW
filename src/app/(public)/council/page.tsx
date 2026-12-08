@@ -87,7 +87,7 @@ export default async function CouncilPage() {
               {councillors.length > 0 && (
                 <>
                   <div className="mx-auto h-6 w-px bg-aqua" aria-hidden="true" />
-                  <div className="mx-auto -mt-5 grid w-full max-w-4xl gap-5 sm:grid-cols-2 lg:grid-cols-3 [&>*:only-child]:sm:col-span-2 [&>*:only-child]:lg:col-span-3">
+                  <div className="mx-auto -mt-5 flex w-full max-w-4xl flex-wrap justify-center gap-5 [&>*]:w-full sm:[&>*]:w-[calc(50%-0.625rem)] lg:[&>*]:w-[calc(33.333%-0.84rem)]">
                     {councillors.map((m) => (
                       <MemberCard key={m.id} member={m} locale={locale} t={t} />
                     ))}
@@ -104,7 +104,7 @@ export default async function CouncilPage() {
               {g.title}
             </h2>
             <p className="mb-6 mt-1 text-sm text-navy/60">{g.hint}</p>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex flex-wrap justify-center gap-5 [&>*]:w-full sm:[&>*]:w-[calc(50%-0.625rem)] lg:[&>*]:w-[calc(25%-0.9375rem)]">
               {g.list.map((m) => (
                 <MemberCard key={m.id} member={m} locale={locale} t={t} />
               ))}
