@@ -2,12 +2,15 @@ import { createReadStream } from "fs";
 import { stat } from "fs/promises";
 import { Readable } from "stream";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getAdmin } from "@/lib/auth";
+import { allows } from "@/lib/roles";
 import { REQUEST_FILE_MIME, storedPath } from "@/lib/request-files";
 
 /** Opens an applicant's document. Only signed-in admins can reach it; the file never has a public address. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getSession())) return new Response("Unauthorized", { status: 401 });
+  const admin = await getAdmin();
+  if (!admin) return new Response("Unauthorized", { status: 401 });
+  if (!allows(admin.rights, "inbox")) return new Response("Forbidden", { status: 403 });
   const id = Number.parseInt((await params).id, 10);
   const item = Number.isInteger(id) ? await prisma.requestFile.findUnique({ where: { id } }) : null;
   const full = item ? storedPath(item.storedName) : null;

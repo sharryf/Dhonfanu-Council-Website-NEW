@@ -1,6 +1,6 @@
 import { getSite } from "@/lib/site";
 import { ActionForm } from "@/components/admin/ActionForm";
-import { Bilingual, Checkbox, FileInput, Grid, Section, TextInput } from "@/components/admin/fields";
+import { Bilingual, FileInput, Grid, Section, TextInput } from "@/components/admin/fields";
 import { AdminHeader } from "@/components/admin/ui";
 import { saveSettings } from "../../actions";
 
@@ -10,7 +10,7 @@ export default async function SettingsPage() {
   const s = await getSite();
   return (
     <>
-      <AdminHeader title="Site settings" description="Council identity, home page hero, urgent notice ticker, contact details, map and social media." />
+      <AdminHeader title="Site settings" description="Council identity, home page hero, contact details, map and social media." />
       <ActionForm action={saveSettings} submitLabel="Save settings">
         <Section title="Council identity" description="Shown in the header, footer and browser tab.">
           <Bilingual label="Council name" name="councilName" en={s.councilNameEn} dv={s.councilNameDv} />
@@ -38,11 +38,6 @@ export default async function SettingsPage() {
             currentUrl={s.heroVideoUrl}
             hint="Plays muted and looped behind the headline. Best: 10–20 second loop, 1920×1080 or smaller, no sound, MP4 (H.264), under 8 MB so it loads fast on mobile data. Maximum 24 MB."
           />
-        </Section>
-
-        <Section title="Urgent notice ticker" description="Scrolling strip under the navigation. Separate several notices with the | character.">
-          <Checkbox label="Show the ticker" name="tickerEnabled" defaultChecked={s.tickerEnabled} hint="Untick to hide it when there is nothing urgent." />
-          <Bilingual label="Ticker text" name="ticker" en={s.tickerEn} dv={s.tickerDv} multiline rows={3} />
         </Section>
 
         <Section title="Contact details">

@@ -101,7 +101,7 @@ export async function changePassword(_prev: FormState, fd: FormData): Promise<Fo
 // --- site settings ----------------------------------------------------------
 
 export async function saveSettings(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("setup");
   try {
     const existing = await prisma.siteConfig.findUnique({ where: { id: 1 } });
     const logo = await fileChange(fd, "logo", "image");
@@ -125,9 +125,6 @@ export async function saveSettings(_prev: FormState, fd: FormData): Promise<Form
       heroTitleDv: str(fd, "heroTitleDv", 160),
       heroSubtitleEn: str(fd, "heroSubtitleEn", 400),
       heroSubtitleDv: str(fd, "heroSubtitleDv", 400),
-      tickerEnabled: bool(fd, "tickerEnabled"),
-      tickerEn: str(fd, "tickerEn", 1000),
-      tickerDv: str(fd, "tickerDv", 1000),
       hotline: str(fd, "hotline", 30),
       phone: str(fd, "phone", 30),
       viber: str(fd, "viber", 30),
@@ -161,10 +158,36 @@ export async function saveSettings(_prev: FormState, fd: FormData): Promise<Form
   return done("Site settings saved.");
 }
 
+// --- urgent notice ticker ----------------------------------------------------
+// Edited from its own page under Content (not Site settings), so editors can update it without any access to the site setup.
+
+export async function saveTicker(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin("content");
+  // One notice per line, English and Dhivehi in the same order. Blank lines stay (a notice may have no translation yet),
+  // only trailing ones go. "|" still works as a separator, so older text keeps working. At most 20 notices.
+  const notices = (key: string) => {
+    const lines = String(fd.get(key) ?? "")
+      .slice(0, 6000)
+      .split(/\r?\n|\|/)
+      .map((n) => n.trim())
+      .slice(0, 20);
+    while (lines.length && !lines[lines.length - 1]) lines.pop();
+    return lines.join("\n");
+  };
+  const data = { tickerEnabled: bool(fd, "tickerEnabled"), tickerEn: notices("tickerEn"), tickerDv: notices("tickerDv") };
+  try {
+    await prisma.siteConfig.update({ where: { id: 1 }, data });
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  refresh();
+  return done("Notice ticker saved. The public site is already updated.");
+}
+
 // --- announcements ----------------------------------------------------------
 
 export async function saveAnnouncement(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   try {
     const titleEn = str(fd, "titleEn", 300);
@@ -205,7 +228,7 @@ export async function saveAnnouncement(_prev: FormState, fd: FormData): Promise<
 }
 
 export async function deleteAnnouncement(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   if (id) {
     const item = await prisma.announcement.findUnique({ where: { id } });
@@ -232,7 +255,7 @@ async function uniqueSlug(base: string, ignoreId?: number): Promise<string> {
 }
 
 export async function saveNews(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   try {
     const titleEn = str(fd, "titleEn", 300);
@@ -278,7 +301,7 @@ async function validCategory(key: string): Promise<string> {
 
 /** Adds a category, or renames / reorders one. The key stays the same, so articles keep their category. */
 export async function saveNewsCategory(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   const nameEn = str(fd, "nameEn", 60);
   const nameDv = str(fd, "nameDv", 60);
@@ -303,7 +326,7 @@ export async function saveNewsCategory(_prev: FormState, fd: FormData): Promise<
 
 /** Removes a category. Articles in it must be moved to another category first, so none is left without one. */
 export async function deleteNewsCategory(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   try {
     const cats = await getNewsCategories();
@@ -325,7 +348,7 @@ export async function deleteNewsCategory(_prev: FormState, fd: FormData): Promis
 }
 
 export async function deleteNews(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   if (id) {
     const item = await prisma.news.findUnique({ where: { id } });
@@ -350,7 +373,7 @@ async function removeMemberPhoto(url: string | undefined) {
 }
 
 export async function saveMember(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   const group = oneOf(MEMBER_GROUPS, str(fd, "group"), "COUNCIL");
   try {
@@ -388,7 +411,7 @@ export async function saveMember(_prev: FormState, fd: FormData): Promise<FormSt
 }
 
 export async function deleteMember(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   let group = "";
   if (id) {
@@ -413,7 +436,7 @@ function termYears(fd: FormData): { startYear: number; endYear: number; label: s
 const BAD_YEARS = "Enter a start year and a later end year, for example 2017 and 2021.";
 
 export async function addPastTerm(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const term = termYears(fd);
   if (!term) return fail(BAD_YEARS);
   try {
@@ -431,7 +454,7 @@ export async function addPastTerm(_prev: FormState, fd: FormData): Promise<FormS
 
 /** Changes a term's years and moves everyone in it along. Never merges two terms. */
 export async function renamePastTerm(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const oldLabel = str(fd, "oldLabel", 40);
   const term = termYears(fd);
   if (!term) return fail(BAD_YEARS);
@@ -454,7 +477,7 @@ export async function renamePastTerm(_prev: FormState, fd: FormData): Promise<Fo
 }
 
 export async function deletePastTerm(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   const term = id ? await prisma.pastTerm.findUnique({ where: { id } }) : null;
   // Only empty terms can be removed, so people are never deleted by accident.
@@ -467,7 +490,7 @@ export async function deletePastTerm(fd: FormData) {
 
 /** Copies the current council and WDC into past terms. The current lists are left unchanged. */
 export async function endCurrentTerm(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const term = termYears(fd);
   if (!term) return fail(BAD_YEARS);
   if (!bool(fd, "confirm")) return fail("Tick the box to confirm.");
@@ -527,7 +550,7 @@ function readMeetingPayload(raw: string): MeetingPayload | null {
 }
 
 export async function saveMeeting(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   let savedId = 0;
   try {
@@ -606,7 +629,7 @@ export async function saveMeeting(_prev: FormState, fd: FormData): Promise<FormS
 }
 
 export async function deleteMeeting(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   if (id) {
     const item = await prisma.meeting.findUnique({ where: { id } });
@@ -623,7 +646,7 @@ export async function deleteMeeting(fd: FormData) {
 // --- downloads --------------------------------------------------------------
 
 export async function saveDocument(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   try {
     const titleEn = str(fd, "titleEn", 300);
@@ -662,7 +685,7 @@ export async function saveDocument(_prev: FormState, fd: FormData): Promise<Form
 
 /** Pin button on the admin documents list. */
 export async function togglePinDocument(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   const item = id ? await prisma.document.findUnique({ where: { id } }) : null;
   if (!item) return;
@@ -671,7 +694,7 @@ export async function togglePinDocument(fd: FormData) {
 }
 
 export async function deleteDocument(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("content");
   const id = idOf(fd);
   if (id) {
     const item = await prisma.document.findUnique({ where: { id } });
@@ -687,7 +710,7 @@ export async function deleteDocument(fd: FormData) {
 // --- e-services -------------------------------------------------------------
 
 export async function saveService(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("setup");
   const id = idOf(fd);
   try {
     const titleEn = str(fd, "titleEn", 160);
@@ -742,7 +765,7 @@ export async function saveService(_prev: FormState, fd: FormData): Promise<FormS
 
 /** Adds a category, or renames / reorders one. Services keep pointing at it, so renaming updates them all. */
 export async function saveServiceCategory(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("setup");
   const id = idOf(fd);
   const nameEn = str(fd, "nameEn", 60);
   const nameDv = str(fd, "nameDv", 60);
@@ -767,7 +790,7 @@ export async function saveServiceCategory(_prev: FormState, fd: FormData): Promi
 
 /** Removes a category. Its services are not deleted; they move to "Other services". */
 export async function deleteServiceCategory(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("setup");
   const id = idOf(fd);
   if (id) await prisma.serviceCategory.deleteMany({ where: { id } });
   refresh();
@@ -775,7 +798,7 @@ export async function deleteServiceCategory(fd: FormData) {
 }
 
 export async function deleteService(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("setup");
   const id = idOf(fd);
   if (id) await prisma.service.deleteMany({ where: { id } });
   refresh();
@@ -785,7 +808,7 @@ export async function deleteService(fd: FormData) {
 // --- island profile: text blocks, statistics, facilities --------------------
 
 export async function savePageContent(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   try {
     const key = str(fd, "key", 60);
     const def = PAGE_KEYS.find((p) => p.key === key);
@@ -814,7 +837,7 @@ export async function savePageContent(_prev: FormState, fd: FormData): Promise<F
 const photoOrder = [{ order: "asc" as const }, { id: "asc" as const }];
 
 export async function addPagePhotos(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const key = str(fd, "key", 60);
   if (!PHOTO_KEYS.includes(key)) return fail("Unknown content block.");
   const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
@@ -843,7 +866,7 @@ export async function addPagePhotos(_prev: FormState, fd: FormData): Promise<For
 }
 
 export async function savePagePhoto(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   if (!id) return fail("Unknown photo.");
   try {
@@ -856,7 +879,7 @@ export async function savePagePhoto(_prev: FormState, fd: FormData): Promise<For
 }
 
 export async function movePagePhoto(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   const photo = id ? await prisma.pagePhoto.findUnique({ where: { id } }) : null;
   if (!photo) return;
@@ -870,7 +893,7 @@ export async function movePagePhoto(fd: FormData) {
 }
 
 export async function deletePagePhoto(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   const photo = id ? await prisma.pagePhoto.findUnique({ where: { id } }) : null;
   if (!photo) return;
@@ -880,7 +903,7 @@ export async function deletePagePhoto(fd: FormData) {
 }
 
 export async function saveStat(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   try {
     const labelEn = str(fd, "labelEn", 80);
@@ -898,14 +921,14 @@ export async function saveStat(_prev: FormState, fd: FormData): Promise<FormStat
 }
 
 export async function deleteStat(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   if (id) await prisma.islandStat.deleteMany({ where: { id } });
   refresh();
 }
 
 export async function saveFacility(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   try {
     const nameEn = str(fd, "nameEn", 120);
@@ -934,7 +957,7 @@ export async function saveFacility(_prev: FormState, fd: FormData): Promise<Form
 }
 
 export async function deleteFacility(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("people");
   const id = idOf(fd);
   const existing = id ? await prisma.facility.findUnique({ where: { id } }) : null;
   if (id) await prisma.facility.deleteMany({ where: { id } });
@@ -945,7 +968,7 @@ export async function deleteFacility(fd: FormData) {
 // --- service requests --------------------------------------------------------
 
 export async function updateServiceRequest(_prev: FormState, fd: FormData): Promise<FormState> {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin("inbox");
   const id = idOf(fd);
   if (!id) return fail("Unknown request.");
   try {
@@ -990,7 +1013,7 @@ export async function updateServiceRequest(_prev: FormState, fd: FormData): Prom
 
 /** Archive or restore a request. Only finished requests (completed or rejected) can be archived. */
 export async function toggleArchiveServiceRequest(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin("inbox");
   const id = idOf(fd);
   const existing = id ? await prisma.serviceRequest.findUnique({ where: { id } }) : null;
   if (existing && (existing.archivedAt || existing.status === "COMPLETED" || existing.status === "REJECTED")) {
@@ -1006,7 +1029,7 @@ export async function toggleArchiveServiceRequest(fd: FormData) {
 }
 
 export async function deleteServiceRequest(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("inbox");
   const id = idOf(fd);
   if (id) {
     // The documents are deleted with the request, from the database and from the disk.
@@ -1020,7 +1043,7 @@ export async function deleteServiceRequest(fd: FormData) {
 // --- citizen submissions inbox ----------------------------------------------
 
 export async function updateSubmission(_prev: FormState, fd: FormData): Promise<FormState> {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin("inbox");
   const id = idOf(fd);
   if (!id) return fail("Unknown message.");
   try {
@@ -1055,7 +1078,7 @@ export async function updateSubmission(_prev: FormState, fd: FormData): Promise<
 
 /** Archive or restore a message. Only resolved messages can be archived. */
 export async function toggleArchiveSubmission(fd: FormData) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin("inbox");
   const id = idOf(fd);
   const existing = id ? await prisma.submission.findUnique({ where: { id } }) : null;
   if (existing && (existing.archivedAt || existing.status === "RESOLVED")) {
@@ -1071,7 +1094,7 @@ export async function toggleArchiveSubmission(fd: FormData) {
 }
 
 export async function deleteSubmission(fd: FormData) {
-  await requireAdmin();
+  await requireAdmin("inbox");
   const id = idOf(fd);
   if (id) await prisma.submission.deleteMany({ where: { id } });
   refresh();

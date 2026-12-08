@@ -10,11 +10,32 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/// Changes an administrator made to what a role may do (see src/lib/roles.ts). No row means the role's default.
+model RolePermission {
+  id    Int    @id @default(autoincrement())
+  role  String
+  /// inbox | content | people
+  area  String
+  /// none | view | write
+  level String
+
+  @@unique([role, area])
+}
+
 model AdminUser {
   id           Int      @id @default(autoincrement())
   username     String   @unique
   name         String   @default("")
+  /// Contact details. The email is kept unique by the Users page (not by the database, so older accounts can stay empty).
+  email        String   @default("")
+  jobTitle     String   @default("")
+  phone        String   @default("")
   passwordHash String
+  /// ADMIN | EDITOR | OFFICER | VIEWER (see src/lib/roles.ts). Existing accounts stay administrators.
+  role         String   @default("ADMIN")
+  /// A disabled user cannot sign in, but their name stays on past activity.
+  active       Boolean  @default(true)
+  lastLoginAt  DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

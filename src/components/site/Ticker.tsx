@@ -1,9 +1,9 @@
 import { Megaphone } from "lucide-react";
 
-/** Urgent notice ticker. Items are separated by "|" in the CMS. */
+/** Urgent notice ticker. One notice per line in the CMS (older text separated by "|" still works). */
 export function Ticker({ text, label }: { text: string; label: string }) {
   const items = text
-    .split("|")
+    .split(/\r?\n|\|/)
     .map((s) => s.trim())
     .filter(Boolean);
   if (items.length === 0) return null;

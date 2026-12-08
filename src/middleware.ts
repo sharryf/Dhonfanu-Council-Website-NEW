@@ -7,7 +7,8 @@ export async function middleware(req: NextRequest) {
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
 
   if (pathname === "/admin/login") {
-    if (session) return NextResponse.redirect(new URL("/admin", req.url));
+    // "expired" means the cookie is still valid but the account was disabled, so show the form instead of looping back.
+    if (session && !req.nextUrl.searchParams.has("expired")) return NextResponse.redirect(new URL("/admin", req.url));
     return NextResponse.next();
   }
 
@@ -17,7 +18,10 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return NextResponse.next();
+  // The dashboard layout reads this to check the user's role for the page being opened.
+  const headers = new Headers(req.headers);
+  headers.set("x-admin-path", pathname);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {

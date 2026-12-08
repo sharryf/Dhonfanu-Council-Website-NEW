@@ -12,6 +12,8 @@ import {
   SUBMISSION_WAITING_DAYS,
   oneOf,
 } from "@/lib/constants";
+import { requireAdmin } from "@/lib/auth";
+import { allows, type Area } from "@/lib/roles";
 import { AdminHeader, Pill } from "@/components/admin/ui";
 
 export const metadata = { title: "Dashboard" };
@@ -33,7 +35,10 @@ type Attention = {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export default async function AdminDashboard() {
+export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const admin = await requireAdmin();
+  const denied = (await searchParams).denied;
+  const sees = (area: Area) => allows(admin.rights, area, "view");
   const nowDate = new Date();
   const now = nowDate.getTime();
   const lateBefore = new Date(now - SUBMISSION_WAITING_DAYS * DAY);
@@ -83,6 +88,7 @@ export default async function AdminDashboard() {
 
   const cards = [
     {
+      area: "inbox" as Area,
       href: "/admin/requests",
       icon: ClipboardList,
       label: "Open service requests",
@@ -92,6 +98,7 @@ export default async function AdminDashboard() {
       warn: lateRequests > 0,
     },
     {
+      area: "inbox" as Area,
       href: "/admin/submissions",
       icon: Inbox,
       label: "Open citizen messages",
@@ -101,6 +108,7 @@ export default async function AdminDashboard() {
       warn: lateMessages > 0,
     },
     {
+      area: "content" as Area,
       href: "/admin/announcements",
       icon: Megaphone,
       label: "Announcements",
@@ -109,7 +117,7 @@ export default async function AdminDashboard() {
       highlight: false,
       warn: false,
     },
-  ];
+  ].filter((c) => sees(c.area));
 
   // What needs a person today: items waiting too long first, then notices about to close, then the rest of the open work.
   const attention: Attention[] = [
@@ -153,27 +161,34 @@ export default async function AdminDashboard() {
       };
     }),
   ]
+    .filter((a) => sees(a.kind === "Announcement" ? "content" : "inbox"))
     .sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.order - b.order)
     .slice(0, 8);
 
   const content = [
-    { href: "/admin/news", icon: Newspaper, label: "Published news", value: news, note: `${drafts} draft${drafts === 1 ? "" : "s"}` },
-    { href: "/admin/documents", icon: FileText, label: "Downloads", value: documents, note: "forms and publications" },
-    { href: "/admin/services", icon: Zap, label: "Active e-services", value: services, note: "shown on the site" },
-  ];
+    { area: "content" as Area, href: "/admin/news", icon: Newspaper, label: "Published news", value: news, note: `${drafts} draft${drafts === 1 ? "" : "s"}` },
+    { area: "content" as Area, href: "/admin/documents", icon: FileText, label: "Downloads", value: documents, note: "forms and publications" },
+    { area: "setup" as Area, href: "/admin/services", icon: Zap, label: "Active e-services", value: services, note: "shown on the site" },
+  ].filter((c) => sees(c.area));
 
   const quick = [
-    { href: "/admin/announcements/new", label: "New announcement" },
-    { href: "/admin/news/new", label: "New news article" },
-    { href: "/admin/documents/new", label: "Upload document" },
-    { href: "/admin/settings", label: "Edit notice ticker" },
-  ];
+    { area: "content" as Area, href: "/admin/announcements/new", label: "New announcement" },
+    { area: "content" as Area, href: "/admin/news/new", label: "New news article" },
+    { area: "content" as Area, href: "/admin/documents/new", label: "Upload document" },
+    { area: "content" as Area, href: "/admin/ticker", label: "Edit notice ticker" },
+  ].filter((q) => allows(admin.rights, q.area, "write"));
 
   const kindTone = { Request: "teal", Message: "navy", Announcement: "aqua" } as const;
 
   return (
     <>
       <AdminHeader title="Dashboard" description="Everything on the public portal can be changed from here. Changes go live immediately." />
+      {denied && (
+        <p role="alert" className="mb-4 flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-2.5 text-sm font-semibold text-danger">
+          <TriangleAlert className="size-4" aria-hidden="true" />
+          Your role does not allow that. Ask an administrator if you need access.
+        </p>
+      )}
 
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => (
@@ -240,6 +255,7 @@ export default async function AdminDashboard() {
           )}
         </section>
 
+        {quick.length > 0 && (
         <section className="card p-5">
           <h2 className="mb-3 font-bold text-navy">Quick actions</h2>
           <ul className="grid gap-2">
@@ -253,8 +269,10 @@ export default async function AdminDashboard() {
             ))}
           </ul>
         </section>
+        )}
       </div>
 
+      {sees("inbox") && (
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-navy/5 px-5 py-4">
@@ -332,7 +350,9 @@ export default async function AdminDashboard() {
           )}
         </section>
       </div>
+      )}
 
+      {content.length > 0 && (
       <section className="mt-6" aria-labelledby="content-heading">
         <h2 id="content-heading" className="mb-2 text-sm font-semibold text-navy/60">
           Website content
@@ -355,6 +375,7 @@ export default async function AdminDashboard() {
           ))}
         </ul>
       </section>
+      )}
     </>
   );
 }

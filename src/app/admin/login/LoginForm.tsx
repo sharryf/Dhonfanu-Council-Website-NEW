@@ -17,7 +17,7 @@ export function LoginForm({ next }: { next: string }) {
       )}
       <div>
         <label htmlFor="username" className="label">
-          Username
+          Username or email
         </label>
         <input id="username" name="username" autoComplete="username" autoCapitalize="none" required className="input" />
       </div>

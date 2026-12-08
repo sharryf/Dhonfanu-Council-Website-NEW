@@ -9,7 +9,7 @@ export const metadata = { title: "Print message" };
 
 /** A4 sheet for one Citizen inbox message. */
 export default async function PrintMessage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireAdmin("content", "view");
   const id = Number.parseInt((await params).id, 10);
   const item = Number.isInteger(id) ? await prisma.submission.findUnique({ where: { id }, include: { service: true } }) : null;
   if (!item) notFound();

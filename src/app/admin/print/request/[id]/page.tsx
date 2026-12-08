@@ -9,7 +9,7 @@ export const metadata = { title: "Print service request" };
 
 /** A4 sheet for one service request, in the language it was sent in. */
 export default async function PrintServiceRequest({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireAdmin("inbox", "view");
   const id = Number.parseInt((await params).id, 10);
   const item = Number.isInteger(id) ? await prisma.serviceRequest.findUnique({ where: { id }, include: { files: { orderBy: { id: "asc" } } } }) : null;
   if (!item) notFound();
