@@ -8,13 +8,14 @@ import { categoryName, getNewsCategories } from "@/lib/news-categories";
 import { meetingName } from "@/lib/meetings";
 import { Icon } from "@/components/Icon";
 import { HeroVideo } from "@/components/site/HeroVideo";
+import { PhotoSlideshow } from "@/components/site/PhotoSlideshow";
 import { SearchForm } from "@/components/site/SearchForm";
 import { AnnouncementItem, EmptyState, NewsCard, SectionHeading } from "@/components/site/cards";
 
 export default async function HomePage() {
   const { locale, t, site } = await getContext();
 
-  const [stats, announcements, news, documents, intro, hanifaru, meetings, newsCats, introPhoto] = await Promise.all([
+  const [stats, announcements, news, documents, intro, hanifaru, meetings, newsCats, introPhotos] =await Promise.all([
     prisma.islandStat.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }], take: 4 }),
     prisma.announcement.findMany({ where: { published: true }, orderBy: [{ publishDate: "desc" }, { id: "desc" }], take: 5 }),
     prisma.news.findMany({ where: { published: true }, orderBy: [{ featured: "desc" }, { publishedAt: "desc" }], take: 4 }),
@@ -28,7 +29,7 @@ export default async function HomePage() {
       include: { _count: { select: { decisions: true } } },
     }),
     getNewsCategories(),
-    prisma.pagePhoto.findFirst({ where: { pageKey: "about.intro" }, orderBy: [{ order: "asc" }, { id: "asc" }] }),
+    prisma.pagePhoto.findMany({ where: { pageKey: "about.intro" }, orderBy: [{ order: "asc" }, { id: "asc" }] }),
   ]);
 
   const heroTitle = pick(locale, site.heroTitleEn, site.heroTitleDv) || pick(locale, site.councilNameEn, site.councilNameDv);
@@ -36,6 +37,10 @@ export default async function HomePage() {
   const hours = pick(locale, site.officeHoursEn, site.officeHoursDv);
   const address = pick(locale, site.addressEn, site.addressDv);
   const [leadNews, ...otherNews] = news;
+  // The same slideshow as the About page; without photos, the older single image or the illustration.
+  const islandPhotos = introPhotos.length
+    ? introPhotos.map((p) => ({ url: p.url, caption: pick(locale, p.captionEn, p.captionDv) }))
+    : [{ url: intro?.imageUrl || "/images/aerial.svg", caption: "" }];
 
   return (
     <>
@@ -236,11 +241,9 @@ export default async function HomePage() {
         <section className="container-page mt-16">
           <div className="card grid overflow-hidden lg:grid-cols-2">
             <div className="relative min-h-64">
-              <img
-                src={introPhoto?.url || intro?.imageUrl || "/images/aerial.svg"}
-                alt=""
-                loading="lazy"
-                className="absolute inset-0 size-full object-cover"
+              <PhotoSlideshow
+                photos={islandPhotos}
+                labels={{ region: t.about.photos, pause: t.about.pauseSlideshow, play: t.about.playSlideshow, photo: t.about.photo }}
               />
             </div>
             <div className="p-6 sm:p-10">
