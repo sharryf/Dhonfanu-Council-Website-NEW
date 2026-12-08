@@ -288,6 +288,12 @@ export default async function HomePage() {
             <div>
               <h2 className="text-xl font-bold sm:text-2xl">{t.home.helpTitle}</h2>
               <p className="mt-1 max-w-xl text-sm text-white/85">{t.home.helpText}</p>
+              <p className="mt-3 text-sm text-white/85">
+                {t.home.helpService}{" "}
+                <Link href="/services" className="font-semibold text-white underline underline-offset-2 hover:text-aqua">
+                  {t.home.helpServiceCta}
+                </Link>
+              </p>
             </div>
           </div>
           <Link href="/contact" className="btn shrink-0 bg-white text-navy hover:bg-aqua">
