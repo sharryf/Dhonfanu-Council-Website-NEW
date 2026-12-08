@@ -11,7 +11,6 @@ import { SUBMISSION_TYPES, oneOf } from "@/lib/constants";
 export type ContactState = {
   ok: boolean;
   error?: "required" | "email" | "long" | "rate" | "generic";
-  reference?: string;
 } | null;
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
@@ -20,7 +19,7 @@ const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 export async function submitContact(_prev: ContactState, fd: FormData): Promise<ContactState> {
   try {
     // Honeypot: real visitors never see or fill this field.
-    if (text(fd, "website")) return { ok: true, reference: "DC-0000" };
+    if (text(fd, "website")) return { ok: true };
 
     const h = await headers();
     const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
@@ -56,7 +55,7 @@ export async function submitContact(_prev: ContactState, fd: FormData): Promise<
     await prisma.submission.update({ where: { id: created.id }, data: { reference } });
 
     revalidatePath("/admin", "layout");
-    return { ok: true, reference };
+    return { ok: true };
   } catch (err) {
     console.error("submitContact failed", err);
     return { ok: false, error: "generic" };

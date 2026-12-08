@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Download, FileText, MapPin, MessageSquareWarning, Phone } from "lucide-react";
+import { ArrowRight, Clock, Download, FileText, MapPin, MessageSquareWarning, Phone, Zap } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getContext, getPageContent } from "@/lib/site";
 import { pick } from "@/lib/i18n";
@@ -278,28 +278,51 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Citizen feedback call-to-action */}
+      {/* Two ways to reach the council: send a message, or apply for a service */}
       <section className="container-page mt-16">
-        <div className="flex flex-col items-start gap-5 rounded-2xl bg-teal p-6 text-white shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-9">
-          <div className="flex gap-4">
-            <span className="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-white/15 sm:flex">
-              <MessageSquareWarning className="size-6" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="text-xl font-bold sm:text-2xl">{t.home.helpTitle}</h2>
-              <p className="mt-1 max-w-xl text-sm text-white/85">{t.home.helpText}</p>
-              <p className="mt-3 text-sm text-white/85">
-                {t.home.helpService}{" "}
-                <Link href="/services" className="font-semibold text-white underline underline-offset-2 hover:text-aqua">
-                  {t.home.helpServiceCta}
-                </Link>
-              </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-5 rounded-2xl bg-teal p-6 text-white shadow-card sm:p-8">
+            <div className="flex items-start gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                <MessageSquareWarning className="size-6" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-xl font-bold sm:text-2xl">{t.home.helpTitle}</h2>
+                <p className="mt-1.5 text-base text-white">{t.home.helpText}</p>
+              </div>
+            </div>
+            <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Link href="/contact" className="btn bg-white text-navy hover:bg-aqua">
+                {t.home.helpCta}
+                <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
+              </Link>
+              {site.hotline && (
+                <a href={telHref(site.hotline)} className="inline-flex items-center gap-2 font-semibold text-white hover:text-aqua">
+                  <Phone className="size-4" aria-hidden="true" />
+                  <span>{t.common.hotline}:</span>
+                  <bdi dir="ltr">{site.hotline}</bdi>
+                </a>
+              )}
             </div>
           </div>
-          <Link href="/contact" className="btn shrink-0 bg-white text-navy hover:bg-aqua">
-            {t.home.helpCta}
-            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
-          </Link>
+
+          <div className="flex flex-col gap-5 rounded-2xl bg-navy p-6 text-white shadow-card sm:p-8">
+            <div className="flex items-start gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                <Zap className="size-6 text-aqua" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-xl font-bold sm:text-2xl">{t.home.helpService}</h2>
+                <p className="mt-1.5 text-base text-white">{t.home.helpServiceText}</p>
+              </div>
+            </div>
+            <div className="mt-auto">
+              <Link href="/services" className="btn bg-aqua text-navy hover:bg-white">
+                {t.home.helpServiceCta}
+                <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     </>

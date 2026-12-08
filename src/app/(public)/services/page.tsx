@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, Search } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getContext, getLocale, getPageContent } from "@/lib/site";
 import { getDict, pick } from "@/lib/i18n";
@@ -63,14 +61,6 @@ export default async function ServicesPage() {
           />
         )}
 
-        <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:px-6">
-          <Search className="hidden size-5 shrink-0 text-teal sm:block" aria-hidden="true" />
-          <p className="flex-1 text-sm text-navy">{t.services.trackPrompt}</p>
-          <Link href="/services/track" className="btn-outline">
-            {t.services.trackLink}
-            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true" />
-          </Link>
-        </div>
 
         <section className="navy-pattern rounded-2xl p-6 text-white sm:p-10" aria-labelledby="how-heading">
           <h2 id="how-heading" className="text-2xl font-bold">

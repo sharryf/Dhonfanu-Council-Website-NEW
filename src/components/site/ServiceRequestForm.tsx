@@ -1,9 +1,8 @@
 "use client";
 
 import { RequiredMark } from "@/components/site/RequiredMark";
-import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
-import { CircleCheck, Copy, Send, TriangleAlert } from "lucide-react";
+import { CircleCheck, Send, TriangleAlert } from "lucide-react";
 import { submitServiceRequest, type RequestState } from "@/app/(public)/services/actions";
 import type { Dict } from "@/lib/i18n";
 import { CustomField, type FormField } from "@/components/site/CustomField";
@@ -24,7 +23,6 @@ export function ServiceRequestForm({
   // Bumping the key gives a fresh, empty form after a successful request.
   const [formKey, setFormKey] = useState(0);
   const [dismissed, setDismissed] = useState<RequestState>(null);
-  const [copied, setCopied] = useState(false);
   const [waiting, setWaiting] = useState(false);
 
   // Submitting by hand stops React from clearing the form when the server reports a mistake.
@@ -49,8 +47,7 @@ export function ServiceRequestForm({
   };
   const star = <RequiredMark word={t.requiredWord} />;
 
-  if (state?.ok && state !== dismissed && state.reference) {
-    const reference = state.reference;
+  if (state?.ok && state !== dismissed) {
     return (
       <div className="card p-8 text-center" role="status">
         <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-teal text-white">
@@ -58,30 +55,11 @@ export function ServiceRequestForm({
         </span>
         <h2 className="text-xl font-bold text-navy">{t.successTitle}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-navy/70">{t.successText}</p>
-        <p className="mx-auto mt-5 inline-block rounded-2xl bg-aqua-soft px-6 py-3 text-2xl font-extrabold tracking-wider text-navy">
-          <bdi dir="ltr">{reference}</bdi>
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            type="button"
-            className="btn-outline"
-            onClick={() => {
-              navigator.clipboard?.writeText(reference).then(() => setCopied(true));
-            }}
-          >
-            <Copy className="size-4" aria-hidden="true" />
-            {copied ? t.copied : t.copy}
-          </button>
-          <Link href={`/services/track?ref=${encodeURIComponent(reference)}`} className="btn-primary">
-            {t.track}
-          </Link>
-        </div>
         <button
           type="button"
           className="mt-5 text-sm font-semibold text-teal hover:underline"
           onClick={() => {
             setDismissed(state);
-            setCopied(false);
             setFormKey((k) => k + 1);
           }}
         >

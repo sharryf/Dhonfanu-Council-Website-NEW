@@ -7,10 +7,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/auth";
 import { getLocale } from "@/lib/site";
-import { pick } from "@/lib/i18n";
-import { REQUEST_STATUSES, oneOf } from "@/lib/constants";
 import { parseFields, readAnswers } from "@/lib/form-fields";
-import { formatDate } from "@/lib/format";
 import { phoneKey, requestReference } from "@/lib/requests";
 import { MAX_FILES_PER_REQUEST, cleanFileName, commitStaged, findStaged, isToken, removeStored } from "@/lib/request-files";
 
@@ -27,11 +24,11 @@ async function clientIp() {
   return (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
 }
 
-/** A request from a service page → ServiceRequest, with a reference number like SR-2026-0042. */
+/** A request from a service page → ServiceRequest, with an internal reference number (SR-2026-0042) for council staff only. */
 export async function submitServiceRequest(_prev: RequestState, fd: FormData): Promise<RequestState> {
   try {
     // Honeypot: real visitors never see or fill this field.
-    if (text(fd, "website")) return { ok: true, reference: "SR-0000-0000" };
+    if (text(fd, "website")) return { ok: true };
     if (!rateLimit(`request:${await clientIp()}`, 5, 10 * 60 * 1000)) return { ok: false, error: "rate" };
 
     const serviceId = Number.parseInt(text(fd, "serviceId"), 10);
@@ -114,7 +111,7 @@ export async function submitServiceRequest(_prev: RequestState, fd: FormData): P
         const reference = requestReference(year, n);
         await prisma.serviceRequest.update({ where: { id: created.id }, data: { reference } });
         revalidatePath("/admin", "layout");
-        return { ok: true, reference };
+        return { ok: true };
       } catch (err) {
         if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") || n > 99999) throw err;
         n += 1;
@@ -124,33 +121,4 @@ export async function submitServiceRequest(_prev: RequestState, fd: FormData): P
     console.error("submitServiceRequest failed", err);
     return { ok: false, error: "generic" };
   }
-}
-
-export type TrackState =
-  | { ok: true; reference: string; service: string; status: string; note: string; sent: string; started: string; closed: string }
-  | { ok: false; error: "notFound" | "rate" }
-  | null;
-
-/** Looks a request up by reference number and phone number; both must match so strangers can't read other people's requests. */
-export async function trackRequest(_prev: TrackState, fd: FormData): Promise<TrackState> {
-  if (!rateLimit(`track:${await clientIp()}`, 20, 10 * 60 * 1000)) return { ok: false, error: "rate" };
-  const reference = text(fd, "reference").toUpperCase().replace(/\s+/g, "");
-  const phone = phoneKey(text(fd, "phone"));
-  if (!reference || phone.length < 7) return { ok: false, error: "notFound" };
-
-  const item = await prisma.serviceRequest.findUnique({ where: { reference } });
-  if (!item || phoneKey(item.phone) !== phone) return { ok: false, error: "notFound" };
-
-  const locale = await getLocale();
-  const date = (d: Date | null) => (d ? formatDate(d, locale) : "");
-  return {
-    ok: true,
-    reference: item.reference,
-    service: pick(locale, item.serviceTitleEn, item.serviceTitleDv),
-    status: oneOf(REQUEST_STATUSES, item.status, "NEW"),
-    note: item.publicNote,
-    sent: date(item.createdAt),
-    started: date(item.startedAt),
-    closed: date(item.closedAt),
-  };
 }

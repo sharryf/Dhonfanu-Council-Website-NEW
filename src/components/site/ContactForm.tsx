@@ -41,9 +41,6 @@ export function ContactForm({ t, defaultType }: Props) {
         </span>
         <h2 className="text-xl font-bold text-navy">{t.successTitle}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-navy/70">{t.successText}</p>
-        <p className="mx-auto mt-4 inline-block rounded-xl bg-navy px-5 py-2.5 text-lg font-bold tracking-wider text-white">
-          <bdi dir="ltr">{state.reference}</bdi>
-        </p>
         <div className="mt-6">
           <button
             type="button"
